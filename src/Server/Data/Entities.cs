@@ -111,3 +111,14 @@ public class Settings
     /// <summary>Înregistrarea tastelor. Oprită implicit; necesită aprobare juridică (vezi INSTALARE.md).</summary>
     public bool KeystrokesEnabled { get; set; } = false;
 }
+
+/// <summary>O versiune publicată a agentului (pachet semnat), folosită pentru auto-actualizare.</summary>
+public class AgentPackage
+{
+    public int Id { get; set; }
+    public string Version { get; set; } = "";
+    public string Sha256 { get; set; } = "";
+    public string SignatureB64 { get; set; } = "";
+    public string FilePath { get; set; } = "";
+    public DateTime UploadedUtc { get; set; }
+}
