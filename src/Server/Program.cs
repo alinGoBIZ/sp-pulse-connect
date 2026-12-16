@@ -1,4 +1,6 @@
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Monitorizare.Server.Api;
 using Monitorizare.Server.Data;
@@ -31,6 +33,15 @@ builder.Services.AddScoped<Monitorizare.Server.Alerts.AlertService>();
 builder.Services.AddScoped<Monitorizare.Server.Updates.UpdateService>();
 if (!builder.Environment.IsEnvironment("Testing"))
     builder.Services.AddHostedService<RetentionJob>();
+
+// Limitează încercările de înscriere (anti brute-force pe codul secret): 10/minut per IP.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("enroll", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+});
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(o =>
@@ -65,6 +76,7 @@ if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing"
 
 app.UseStaticFiles();
 app.UseRouting();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
