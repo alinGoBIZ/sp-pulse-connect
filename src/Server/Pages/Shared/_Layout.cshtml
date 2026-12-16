@@ -1,7 +1,13 @@
 ﻿<!DOCTYPE html>
+@inject Monitorizare.Server.Alerts.AlertService Alerts
 @{
     var dark = Context.Request.Cookies["theme"] == "dark";
     var auth = User.Identity?.IsAuthenticated == true;
+    if (auth)
+    {
+        try { ViewData["AlertCount"] = (await Alerts.ActiveAsync()).Count; }
+        catch { ViewData["AlertCount"] = 0; }
+    }
 }
 <html lang="ro">
 <head>

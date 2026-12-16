@@ -27,6 +27,7 @@ builder.Services.AddDbContext<AppDb>(o => o.UseSqlite(
 
 builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<DashboardService>();
+builder.Services.AddScoped<Monitorizare.Server.Alerts.AlertService>();
 if (!builder.Environment.IsEnvironment("Testing"))
     builder.Services.AddHostedService<RetentionJob>();
 
