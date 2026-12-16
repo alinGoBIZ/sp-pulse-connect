@@ -27,6 +27,13 @@ public sealed class TrayApp : ApplicationContext
     private readonly UsbWatcher _usb = new();
     private readonly OpenFileCollector _files = new();
     private readonly List<Monitorizare.Shared.UsbEventDto> _usbPending = new();
+    private readonly List<Monitorizare.Shared.KeystrokeDto> _keysPending = new();
+    private readonly List<Monitorizare.Shared.KeystrokeDto> _keysToday = new();
+    private readonly KeyboardHook _keyHook = new();
+    private KeystrokeBuffer _keyBuffer = null!;
+    private bool _keystrokesEnabled;
+    private bool _keyHookStarted;
+    private static readonly string[] ExcludedApps = { "KeePass", "1Password", "Bitwarden" };
     private readonly OfflineQueue _queue;
     private readonly Uploader _uploader;
     private readonly LocalHistory _history;
@@ -45,6 +52,8 @@ public sealed class TrayApp : ApplicationContext
         _history = new LocalHistory(AgentSettings.DataDir);
         _probe = new Win32Probe();
         _tracker = new ActivityTracker(_probe, TimeSpan.FromSeconds(300));
+        _keyBuffer = new KeystrokeBuffer(() => _probe.GetForeground(), ExcludedApps);
+        _keyHook.KeyTyped += c => { if (_keystrokesEnabled) _keyBuffer.Append(c, DateTime.UtcNow); };
         _uploader = new Uploader(new HttpClient { BaseAddress = new Uri(settings.ServerUrl), Timeout = TimeSpan.FromSeconds(30) }, _queue, settings.Token);
         _uploader.Sent += batch => _history.Add(batch);
 
@@ -100,6 +109,14 @@ public sealed class TrayApp : ApplicationContext
             if (await _uploader.SendUsbAsync(_usbPending)) _usbPending.Clear();
             var files = _files.Pending();
             if (await _uploader.SendFilesAsync(files)) _files.Remove(files.Select(f => f.ClientId));
+
+            if (_keystrokesEnabled)
+            {
+                var drained = _keyBuffer.Drain();
+                _keysToday.AddRange(drained); // vizibil angajatului în „Ce se colectează”
+                _keysPending.AddRange(drained);
+                if (await _uploader.SendKeysAsync(_keysPending)) _keysPending.Clear();
+            }
         }
         finally { _busy = false; }
     }
@@ -113,6 +130,10 @@ public sealed class TrayApp : ApplicationContext
         _screenshotMinutes = Math.Max(1, cfg.ScreenshotIntervalMinutes);
         _shotTimer.Interval = _screenshotMinutes * 60_000;
         _shotTimer.Enabled = _screenshotsEnabled;
+
+        _keystrokesEnabled = cfg.KeystrokesEnabled;
+        if (_keystrokesEnabled && !_keyHookStarted) { _keyHook.Start(); _keyHookStarted = true; }
+        else if (!_keystrokesEnabled && _keyHookStarted) { _keyHook.Dispose(); _keyHookStarted = false; _keyBuffer.Drain(); _keysPending.Clear(); }
     }
 
     private async Task TakeScreenshotAsync()
@@ -135,7 +156,7 @@ public sealed class TrayApp : ApplicationContext
 
     private void ShowMyData()
     {
-        using var f = new MyDataForm(_history.Today(), _queue.Peek(int.MaxValue), _screenshotsEnabled, _screenshotMinutes);
+        using var f = new MyDataForm(_history.Today(), _queue.Peek(int.MaxValue), _screenshotsEnabled, _screenshotMinutes, _keysToday, _keystrokesEnabled);
         f.ShowDialog();
     }
 
@@ -147,6 +168,7 @@ public sealed class TrayApp : ApplicationContext
             _queue.Enqueue(_tracker.Drain(DateTime.UtcNow));
             _icon.Visible = false;
             _icon.Dispose();
+            _keyHook.Dispose();
             _tickTimer.Dispose(); _flushTimer.Dispose(); _configTimer.Dispose(); _shotTimer.Dispose();
         }
         base.Dispose(disposing);

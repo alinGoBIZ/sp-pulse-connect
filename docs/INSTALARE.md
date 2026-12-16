@@ -109,7 +109,9 @@ alocat dumneavoastră va funcționa un program de monitorizare a activității.
 **Ce date se colectează:** numele aplicației și titlul ferestrei active; intervalele de activitate și inactivitate;
 [dacă e cazul: capturi de ecran la fiecare N minute, cu notificare prealabilă].
 
-**Ce NU se colectează:** tastele apăsate, conținutul e-mailurilor, mesajelor sau documentelor.
+**Ce NU se colectează:** conținutul e-mailurilor, mesajelor sau documentelor. Tastele apăsate **nu** se
+înregistrează decât dacă funcția este activată explicit de angajator (oprită implicit — vezi avertismentul
+juridic de mai jos).
 
 **Cine are acces:** [funcția persoanei/persoanelor].
 
@@ -122,3 +124,33 @@ Contact: [persoană/responsabil cu protecția datelor].
 
 Am luat la cunoștință,
 Nume: ______________  Semnătura: ______________  Data: __________
+
+---
+
+## ⚠️ Înregistrarea tastelor — avertisment juridic important
+
+Aplicația poate înregistra **textul tastat** (keylogging). Această funcție este **oprită implicit**
+și nu trebuie activată fără o analiză juridică.
+
+**Riscul juridic (UE / România):**
+- Înregistrarea tastelor este una dintre cele mai intruzive forme de monitorizare. Conform GDPR
+  (principiul proporționalității, art. 5) și Legii nr. 190/2018, în raporturile de muncă ea este, în
+  general, **disproporționată** și, în multe situații, **ilegală**. Autoritatea de supraveghere
+  (ANSPDCP) a sancționat angajatori pentru monitorizare excesivă.
+- Activarea ei fără temei solid vă expune la **amenzi** și la **plângeri** ale angajaților.
+
+**Înainte de a activa această funcție, obligatoriu:**
+1. Obțineți **aprobarea scrisă a unui jurist / DPO**, cu o evaluare a impactului asupra protecției
+   datelor (DPIA) care justifică necesitatea și proporționalitatea.
+2. Informați **explicit și în scris** fiecare angajat vizat (funcția apare în informarea de mai sus
+   și în fereastra „Ce se colectează despre mine”). Colectarea pornește **doar** pentru angajații
+   marcați „Informat”.
+3. Stabiliți un temei legal clar și limitați strict scopul, durata și accesul.
+
+**Măsuri tehnice deja incluse:**
+- Managerii de parole (KeePass, 1Password, Bitwarden) și paginile al căror titlu conține „bancă/bank/parolă”
+  sunt **excluse automat** — textul tastat în ele nu este înregistrat și nu părăsește calculatorul.
+- Agentul arată angajatului, în timp real, textul înregistrat („Ce se colectează despre mine”).
+- Datele se șterg automat după 90 de zile.
+
+> Dacă nu aveți aprobare juridică, **nu activați** înregistrarea tastelor din pagina Setări.

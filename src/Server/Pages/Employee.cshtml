@@ -125,6 +125,24 @@ else
     </div>
 </div>
 
+@if (Model.Keystrokes.Count > 0)
+{
+    <h2 class="h5">Text tastat <small class="text-muted fs-6 fw-normal">(înregistrarea tastelor)</small></h2>
+    <table class="table table-sm align-middle mb-4">
+        <thead><tr><th style="width:120px">Interval</th><th style="width:140px">Aplicație</th><th>Text</th></tr></thead>
+        <tbody>
+            @foreach (var k in Model.Keystrokes)
+            {
+                <tr>
+                    <td class="text-nowrap">@ReportService.ToRomania(k.StartUtc).ToString("HH:mm")–@ReportService.ToRomania(k.EndUtc).ToString("HH:mm")</td>
+                    <td class="text-truncate" style="max-width:140px" title="@k.WindowTitle">@k.ProcessName</td>
+                    <td><code>@k.Text</code></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
 @if (Model.Screenshots.Count > 0)
 {
     <h2 class="h5">Capturi de ecran</h2>

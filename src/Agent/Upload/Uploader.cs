@@ -76,6 +76,18 @@ public sealed class Uploader
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { return false; }
     }
 
+    /// <summary>Trimite segmentele de taste; true dacă serverul le-a primit.</summary>
+    public async Task<bool> SendKeysAsync(IReadOnlyList<KeystrokeDto> batch, CancellationToken ct = default)
+    {
+        if (batch.Count == 0) return true;
+        try
+        {
+            using var res = await _http.PostAsJsonAsync("api/agent/keys", batch, ct);
+            return res.IsSuccessStatusCode;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { return false; }
+    }
+
     public async Task<bool> UploadScreenshotAsync(byte[] jpeg, CancellationToken ct = default)
     {
         using var form = new MultipartFormDataContent { { new ByteArrayContent(jpeg), "file", "screenshot.jpg" } };

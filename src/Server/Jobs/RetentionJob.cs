@@ -41,6 +41,9 @@ public class RetentionJob(IServiceScopeFactory scopes, IConfiguration cfg, ILogg
         await db.SaveChangesAsync();
 
         var sessions = await db.Sessions.Where(s => s.EndUtc < cutoff).ExecuteDeleteAsync();
-        return sessions + oldShots.Count;
+        var keys = await db.Keystrokes.Where(k => k.EndUtc < cutoff).ExecuteDeleteAsync();
+        var usb = await db.UsbEvents.Where(u => u.WhenUtc < cutoff).ExecuteDeleteAsync();
+        var files = await db.OpenFiles.Where(f => f.WhenUtc < cutoff).ExecuteDeleteAsync();
+        return sessions + oldShots.Count + keys + usb + files;
     }
 }
