@@ -80,10 +80,10 @@ static void CopyDir(string from, string to, string? keep = null)
 {
     Directory.CreateDirectory(to);
     foreach (var dir in Directory.GetDirectories(from, "*", SearchOption.AllDirectories))
-        Directory.CreateDirectory(dir.Replace(from, to));
+        Directory.CreateDirectory(UpdatePaths.MapInto(from, to, dir));
     foreach (var file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
     {
-        var dest = file.Replace(from, to);
+        var dest = UpdatePaths.MapInto(from, to, file);
         if (keep is not null && Path.GetFileName(file).Equals(keep, StringComparison.OrdinalIgnoreCase) && File.Exists(dest))
             continue; // păstrează fișierul existent (ex. agent.json)
         File.Copy(file, dest, overwrite: true);

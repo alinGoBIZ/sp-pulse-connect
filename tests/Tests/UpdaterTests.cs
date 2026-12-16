@@ -11,3 +11,15 @@ public class UpdaterTests
     public void ShouldRollback_Logic(bool seen, int waitedS, int timeoutS, bool expected) =>
         Assert.Equal(expected, UpdatePlan.ShouldRollback(seen, TimeSpan.FromSeconds(waitedS), TimeSpan.FromSeconds(timeoutS)));
 }
+
+public class UpdatePathsTests
+{
+    [Theory]
+    [InlineData(@"C:\src", @"C:\dst", @"C:\src\sub\file.dll", @"C:\dst\sub\file.dll")]
+    // „to” conține segmentul rădăcinii („src”) — maparea trebuie să rămână corectă.
+    [InlineData(@"C:\src", @"C:\dst\src", @"C:\src\a.dll", @"C:\dst\src\a.dll")]
+    // nume de fișier care repetă ultimul segment al rădăcinii.
+    [InlineData(@"C:\app", @"C:\new", @"C:\app\app.dll", @"C:\new\app.dll")]
+    public void MapInto_MapsRelativeToDest(string from, string to, string path, string expected) =>
+        Assert.Equal(expected, UpdatePaths.MapInto(from, to, path));
+}

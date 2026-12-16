@@ -42,6 +42,22 @@ public class EnrollTests
     }
 
     [Fact]
+    public async Task Enroll_TooManyAttempts_RateLimited()
+    {
+        using var s = new TestServer();
+        SetSecret(s, "s3cret");
+        var c = s.CreateClient();
+        // Primele 10 cereri ajung la handler (cod greșit → 403); a 11-a e respinsă de rate limiter.
+        for (var i = 0; i < 10; i++)
+        {
+            var r = await c.PostAsJsonAsync("/api/agent/enroll", new EnrollRequestDto("nope", "X"));
+            Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
+        }
+        var limited = await c.PostAsJsonAsync("/api/agent/enroll", new EnrollRequestDto("nope", "X"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+    }
+
+    [Fact]
     public async Task Enroll_BlankMachineName_GetsDefaultName()
     {
         using var s = new TestServer();

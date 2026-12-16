@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Monitorizare.Server.Data;
 using Monitorizare.Server.Updates;
@@ -145,7 +146,7 @@ public static class AgentEndpoints
             await db.SaveChangesAsync();
             lf.CreateLogger("Enroll").LogInformation("Înscriere agent nou: {Name} (neinformat)", name);
             return Results.Ok(new EnrollResponseDto(emp.AgentToken));
-        });
+        }).RequireRateLimiting("enroll");
 
         g.MapGet("/update/manifest", async (HttpContext ctx, AppDb db, UpdateService updates) =>
         {
@@ -187,12 +188,13 @@ public static class AgentEndpoints
 
     public static string StorageRoot(IConfiguration cfg) => cfg["Storage:Root"] ?? "data";
 
-    /// <summary>Comparație în timp constant a două secrete (evită scurgeri prin timing).</summary>
+    /// <summary>Comparație în timp constant a două secrete. Se compară hash-urile SHA-256 (lungime fixă),
+    /// ca nici lungimea secretului să nu se scurgă prin timing (FixedTimeEquals iese imediat la lungimi diferite).</summary>
     private static bool FixedEquals(string a, string b)
     {
-        var ba = System.Text.Encoding.UTF8.GetBytes(a);
-        var bb = System.Text.Encoding.UTF8.GetBytes(b);
-        return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(ba, bb);
+        var ha = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(a));
+        var hb = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(b));
+        return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(ha, hb);
     }
 
     private static async Task<(Employee?, IResult?)> AuthenticateAsync(HttpContext ctx, AppDb db, bool requireInformed = true)
