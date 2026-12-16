@@ -8,3 +8,6 @@ Task 4: complete (0024d09, tests: dotnet test -> 60 passed (log: task-4-tests.lo
 Task 5: complete (c16aff5, tests: dotnet test -> 64 passed (log: task-5-tests.log))
 Task 6: complete (5cdefe8, tests: dotnet test -> 68 passed (log: task-6-tests.log))
 Task 7: complete (21ad9f6, tests: dotnet test -> 73 passed (log: task-7-tests.log))
+Task 8: complete (56bcfdd, tests: dotnet test -> 80 passed (log: task-8-tests.log))
+Task 9: tests -> 80 passed; demo parcurs in browser (panou, pagina angajat: bara zilei/harta/USB/fisiere/taste, departamente, program, alerte); publish.ps1 -> exit 0 (Server.exe + Agent.exe, log: publish.log).
+Task 9: recenzie intreaga ramura (fb3b42e..HEAD) trimisa la un recenzor proaspat (model capabil).

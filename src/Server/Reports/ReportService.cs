@@ -49,16 +49,38 @@ public class ReportService(AppDb db)
     private async Task<WorkSchedule> LoadScheduleAsync() =>
         await db.WorkSchedules.AsNoTracking().OrderBy(w => w.Id).FirstOrDefaultAsync() ?? new WorkSchedule();
 
-    /// <summary>Taie intervalul [from,to] (UTC) la fereastra de program a zilei RO. Întoarce interval gol dacă ziua nu e lucrătoare sau nu există suprapunere.</summary>
-    public static (DateTime From, DateTime To) ClampToSchedule(DateTime fromUtc, DateTime toUtc, DateOnly dayRo, WorkSchedule sched)
+    /// <summary>
+    /// Ferestrele de program ale zilei RO (în UTC): una pentru program normal, două pentru tura de noapte
+    /// (00:00–End și Start–24:00), niciuna dacă ziua nu e lucrătoare. Interval gol dacă e non-stop... nu, atunci toată ziua.
+    /// </summary>
+    private static IEnumerable<(DateTime From, DateTime To)> ScheduleWindows(DateOnly dayRo, WorkSchedule sched)
     {
-        if (!sched.IsWorkDay(dayRo.DayOfWeek)) return (fromUtc, fromUtc);
+        if (!sched.IsWorkDay(dayRo.DayOfWeek)) yield break;
         var dayStart = DayStartUtc(dayRo);
-        var winStart = dayStart + sched.StartLocal.ToTimeSpan();
-        var winEnd = sched.CountsWholeDay ? DayStartUtc(dayRo.AddDays(1)) : dayStart + sched.EndLocal.ToTimeSpan();
-        var a = fromUtc > winStart ? fromUtc : winStart;
-        var b = toUtc < winEnd ? toUtc : winEnd;
-        return b > a ? (a, b) : (fromUtc, fromUtc);
+        var dayEnd = DayStartUtc(dayRo.AddDays(1));
+        if (sched.CountsWholeDay) { yield return (dayStart, dayEnd); yield break; }
+        if (sched.IsOvernight)
+        {
+            yield return (dayStart, dayStart + sched.EndLocal.ToTimeSpan());   // dimineața, din tura de aseară
+            yield return (dayStart + sched.StartLocal.ToTimeSpan(), dayEnd);   // seara, până la miezul nopții
+        }
+        else
+        {
+            yield return (dayStart + sched.StartLocal.ToTimeSpan(), dayStart + sched.EndLocal.ToTimeSpan());
+        }
+    }
+
+    /// <summary>Durata din [from,to] (UTC) care cade în programul zilei RO (însumată peste ferestre).</summary>
+    public static TimeSpan ScheduledOverlap(DateTime fromUtc, DateTime toUtc, DateOnly dayRo, WorkSchedule sched)
+    {
+        var total = TimeSpan.Zero;
+        foreach (var (ws, we) in ScheduleWindows(dayRo, sched))
+        {
+            var a = fromUtc > ws ? fromUtc : ws;
+            var b = toUtc < we ? toUtc : we;
+            if (b > a) total += b - a;
+        }
+        return total;
     }
 
     /// <summary>Un rezumat pe zi, pentru fiecare zi din interval (inclusiv capetele).</summary>
@@ -158,9 +180,9 @@ public class ReportService(AppDb db)
         {
             var from = s.StartUtc > dayStart ? s.StartUtc : dayStart;
             var to = s.EndUtc < dayEnd ? s.EndUtc : dayEnd;
-            (from, to) = ClampToSchedule(from, to, dayRo, sched); // doar timpul din program
             if (to <= from) continue;
-            var len = to - from;
+            var len = ScheduledOverlap(from, to, dayRo, sched); // doar timpul din program (inclusiv tura de noapte)
+            if (len <= TimeSpan.Zero) continue;
 
             if (s.IsIdle) { idle += len; continue; }
             active += len;

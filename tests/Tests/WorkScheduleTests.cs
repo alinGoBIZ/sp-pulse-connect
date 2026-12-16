@@ -70,6 +70,36 @@ public class WorkScheduleTests
     }
 
     [Fact]
+    public async Task OvernightShift_CountsAcrossMidnight()
+    {
+        var (db, conn) = TestDb.Create();
+        using var _ = conn;
+        var day = new DateOnly(2026, 12, 16); // miercuri
+        var e = Setup(db, new TimeOnly(22, 0), new TimeOnly(6, 0), "0123456"); // tură de noapte 22:00–06:00
+        AddSession(db, e.Id, day, 23.0, TimeSpan.FromHours(1));  // 23:00–00:00 RO → în program
+        AddSession(db, e.Id, day, 2.0, TimeSpan.FromHours(1));   // 02:00–03:00 RO → în program (dimineață)
+        AddSession(db, e.Id, day, 12.0, TimeSpan.FromHours(1));  // 12:00–13:00 RO → în afara programului
+
+        var sum = (await new ReportService(db).GetRangeAsync(e.Id, day, day)).Single();
+
+        Assert.Equal(TimeSpan.FromHours(2), sum.Active); // doar cele două ore de noapte/dimineață
+    }
+
+    [Fact]
+    public async Task OvernightShift_ClampsMorningEdge()
+    {
+        var (db, conn) = TestDb.Create();
+        using var _ = conn;
+        var day = new DateOnly(2026, 12, 16);
+        var e = Setup(db, new TimeOnly(22, 0), new TimeOnly(6, 0), "0123456");
+        AddSession(db, e.Id, day, 5.5, TimeSpan.FromHours(1)); // 05:30–06:30 RO → doar 30 min până la 06:00
+
+        var sum = (await new ReportService(db).GetRangeAsync(e.Id, day, day)).Single();
+
+        Assert.Equal(TimeSpan.FromMinutes(30), sum.Active);
+    }
+
+    [Fact]
     public async Task DefaultSchedule_CountsEverything()
     {
         var (db, conn) = TestDb.Create();

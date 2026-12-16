@@ -42,8 +42,10 @@ public class WorkSchedule
     /// <summary>Zilele lucrătoare ca cifre DayOfWeek (Duminică=0 … Sâmbătă=6), ex. „12345” = Lu–Vi.</summary>
     public string WorkDays { get; set; } = "0123456";
 
-    /// <summary>Program implicit „non-stop, toate zilele” (Start==End): numără tot.</summary>
-    public bool CountsWholeDay => EndLocal <= StartLocal;
+    /// <summary>Program „non-stop” (Start==End, ex. 00:00–00:00): numără toată ziua. Start&gt;End = tură de noapte.</summary>
+    public bool CountsWholeDay => EndLocal == StartLocal;
+    /// <summary>Tură care trece de miezul nopții (ex. 22:00–06:00).</summary>
+    public bool IsOvernight => EndLocal < StartLocal;
     public bool IsWorkDay(DayOfWeek d) => WorkDays.Contains((char)('0' + (int)d));
 }
 

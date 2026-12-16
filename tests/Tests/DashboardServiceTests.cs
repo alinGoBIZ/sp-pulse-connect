@@ -114,4 +114,28 @@ public class DashboardServiceTests
         Assert.Empty(db.Sessions); // tabela Sessions a fost creată
         conn.Dispose();
     }
+
+    [Fact]
+    public void SchemaEnsurer_AddsNonNullableColumn_WithDefault_DoesNotCrashOnRead()
+    {
+        var conn = new SqliteConnection("DataSource=:memory:");
+        conn.Open();
+        using (var cmd = conn.CreateCommand())
+        {
+            // „Bază veche”: Settings fără coloana (non-nullable) KeystrokesEnabled, cu un rând deja prezent.
+            cmd.CommandText =
+                "CREATE TABLE \"Settings\" (\"Id\" INTEGER NOT NULL PRIMARY KEY, \"ScreenshotsEnabled\" INTEGER NOT NULL, " +
+                "\"ScreenshotIntervalMinutes\" INTEGER NOT NULL, \"IdleThresholdSeconds\" INTEGER NOT NULL);" +
+                "INSERT INTO \"Settings\" (\"Id\",\"ScreenshotsEnabled\",\"ScreenshotIntervalMinutes\",\"IdleThresholdSeconds\") VALUES (1,0,10,300);";
+            cmd.ExecuteNonQuery();
+        }
+        var db = new AppDb(new DbContextOptionsBuilder<AppDb>().UseSqlite(conn).Options);
+
+        SchemaEnsurer.Ensure(db);
+
+        // Înainte de reparație: db.Settings.Single() arunca (SQL NULL → bool non-nullable).
+        var s = db.Settings.Single();
+        Assert.False(s.KeystrokesEnabled);
+        conn.Dispose();
+    }
 }
