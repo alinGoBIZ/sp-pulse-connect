@@ -15,6 +15,9 @@ public record DaySummary(
     double Score,
     IReadOnlyList<AppTime> TopApps);
 
+public record TimelineSegment(DateTime StartRo, DateTime EndRo, Category Category, bool IsIdle, string App);
+public record HeatCell(DayOfWeek Day, int Hour, TimeSpan Active);
+
 public class ReportService(AppDb db)
 {
     public static readonly TimeZoneInfo RomaniaTz = FindRomaniaTz();
@@ -56,6 +59,52 @@ public class ReportService(AppDb db)
     /// <summary>Sesiunile unui angajat într-o zi, tăiate la granițele zilei (ora RO). Folosit pentru graficul zilei.</summary>
     public async Task<IReadOnlyList<ActivitySession>> GetSessionsAsync(int employeeId, DateOnly dayRo) =>
         (await LoadSessionsAsync(employeeId, dayRo, dayRo)).OrderBy(s => s.StartUtc).ToList();
+
+    /// <summary>Segmentele zilei pentru bara colorată și cronologie (sesiunile tăiate la granițele zilei).</summary>
+    public async Task<IReadOnlyList<TimelineSegment>> GetDayTimelineAsync(int employeeId, DateOnly dayRo)
+    {
+        var sessions = await GetSessionsAsync(employeeId, dayRo);
+        var classifier = new AppClassifier(await db.Categories.OrderBy(c => c.Id).ToListAsync());
+        var dayStart = DayStartUtc(dayRo);
+        var dayEnd = DayStartUtc(dayRo.AddDays(1));
+        var result = new List<TimelineSegment>();
+        foreach (var s in sessions)
+        {
+            var from = s.StartUtc > dayStart ? s.StartUtc : dayStart;
+            var to = s.EndUtc < dayEnd ? s.EndUtc : dayEnd;
+            if (to <= from) continue;
+            var cat = s.IsIdle ? Category.Neutral : classifier.Classify(s.ProcessName, s.WindowTitle);
+            result.Add(new TimelineSegment(ToRomania(from), ToRomania(to), cat, s.IsIdle, AppLabel(s.ProcessName, s.WindowTitle)));
+        }
+        return result;
+    }
+
+    /// <summary>Activitatea (fără inactivitate) pe zi-din-săptămână × oră, în ora României. Pentru harta pe ore.</summary>
+    public async Task<IReadOnlyList<HeatCell>> GetHourHeatmapAsync(int employeeId, DateOnly fromRo, DateOnly toRo)
+    {
+        var start = DayStartUtc(fromRo);
+        var end = DayStartUtc(toRo.AddDays(1));
+        var sessions = await LoadSessionsAsync(employeeId, fromRo, toRo);
+        var map = new Dictionary<(DayOfWeek, int), TimeSpan>();
+        foreach (var s in sessions)
+        {
+            if (s.IsIdle) continue;
+            var a = s.StartUtc > start ? s.StartUtc : start;
+            var b = s.EndUtc < end ? s.EndUtc : end;
+            var ro = ToRomania(a);
+            var roEnd = ToRomania(b);
+            while (ro < roEnd)
+            {
+                var hourEnd = ro.Date.AddHours(ro.Hour + 1);
+                var segEnd = hourEnd < roEnd ? hourEnd : roEnd;
+                var key = (ro.DayOfWeek, ro.Hour);
+                map[key] = map.GetValueOrDefault(key) + (segEnd - ro);
+                ro = segEnd;
+            }
+        }
+        return map.Select(kv => new HeatCell(kv.Key.Item1, kv.Key.Item2, kv.Value))
+            .OrderBy(c => c.Day).ThenBy(c => c.Hour).ToList();
+    }
 
     private async Task<List<ActivitySession>> LoadSessionsAsync(int? employeeId, DateOnly fromRo, DateOnly toRo)
     {
