@@ -33,6 +33,20 @@ public class Department
     public string Name { get; set; } = "";
 }
 
+/// <summary>Program de lucru global (un singur rând). Doar timpul din program se numără în agregate.</summary>
+public class WorkSchedule
+{
+    public int Id { get; set; }
+    public TimeOnly StartLocal { get; set; } = new(0, 0);
+    public TimeOnly EndLocal { get; set; } = new(0, 0);
+    /// <summary>Zilele lucrătoare ca cifre DayOfWeek (Duminică=0 … Sâmbătă=6), ex. „12345” = Lu–Vi.</summary>
+    public string WorkDays { get; set; } = "0123456";
+
+    /// <summary>Program implicit „non-stop, toate zilele” (Start==End): numără tot.</summary>
+    public bool CountsWholeDay => EndLocal <= StartLocal;
+    public bool IsWorkDay(DayOfWeek d) => WorkDays.Contains((char)('0' + (int)d));
+}
+
 public enum Category { Neutral, Productive, Unproductive }
 
 public class AppCategory

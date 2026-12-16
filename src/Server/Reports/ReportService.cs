@@ -39,9 +39,26 @@ public class ReportService(AppDb db)
         var employees = await db.Employees.OrderBy(e => e.Name).ToListAsync();
         var sessions = await LoadSessionsAsync(null, dayRo, dayRo);
         var classifier = new AppClassifier(await db.Categories.OrderBy(c => c.Id).ToListAsync());
+        var sched = await LoadScheduleAsync();
         return employees
-            .Select(e => Summarize(e, dayRo, sessions.Where(s => s.EmployeeId == e.Id), classifier))
+            .Select(e => Summarize(e, dayRo, sessions.Where(s => s.EmployeeId == e.Id), classifier, sched))
             .ToList();
+    }
+
+    /// <summary>Programul de lucru global; lipsă → implicit non-stop, toate zilele.</summary>
+    private async Task<WorkSchedule> LoadScheduleAsync() =>
+        await db.WorkSchedules.AsNoTracking().OrderBy(w => w.Id).FirstOrDefaultAsync() ?? new WorkSchedule();
+
+    /// <summary>Taie intervalul [from,to] (UTC) la fereastra de program a zilei RO. Întoarce interval gol dacă ziua nu e lucrătoare sau nu există suprapunere.</summary>
+    public static (DateTime From, DateTime To) ClampToSchedule(DateTime fromUtc, DateTime toUtc, DateOnly dayRo, WorkSchedule sched)
+    {
+        if (!sched.IsWorkDay(dayRo.DayOfWeek)) return (fromUtc, fromUtc);
+        var dayStart = DayStartUtc(dayRo);
+        var winStart = dayStart + sched.StartLocal.ToTimeSpan();
+        var winEnd = sched.CountsWholeDay ? DayStartUtc(dayRo.AddDays(1)) : dayStart + sched.EndLocal.ToTimeSpan();
+        var a = fromUtc > winStart ? fromUtc : winStart;
+        var b = toUtc < winEnd ? toUtc : winEnd;
+        return b > a ? (a, b) : (fromUtc, fromUtc);
     }
 
     /// <summary>Un rezumat pe zi, pentru fiecare zi din interval (inclusiv capetele).</summary>
@@ -50,9 +67,10 @@ public class ReportService(AppDb db)
         var emp = await db.Employees.SingleAsync(e => e.Id == employeeId);
         var sessions = await LoadSessionsAsync(employeeId, fromRo, toRo);
         var classifier = new AppClassifier(await db.Categories.OrderBy(c => c.Id).ToListAsync());
+        var sched = await LoadScheduleAsync();
         var result = new List<DaySummary>();
         for (var d = fromRo; d <= toRo; d = d.AddDays(1))
-            result.Add(Summarize(emp, d, sessions, classifier));
+            result.Add(Summarize(emp, d, sessions, classifier, sched));
         return result;
     }
 
@@ -129,7 +147,7 @@ public class ReportService(AppDb db)
         return first.Length == 0 ? processName : $"{first} ({processName})";
     }
 
-    private static DaySummary Summarize(Employee emp, DateOnly dayRo, IEnumerable<ActivitySession> sessions, AppClassifier classifier)
+    private static DaySummary Summarize(Employee emp, DateOnly dayRo, IEnumerable<ActivitySession> sessions, AppClassifier classifier, WorkSchedule sched)
     {
         var dayStart = DayStartUtc(dayRo);
         var dayEnd = DayStartUtc(dayRo.AddDays(1));
@@ -140,6 +158,7 @@ public class ReportService(AppDb db)
         {
             var from = s.StartUtc > dayStart ? s.StartUtc : dayStart;
             var to = s.EndUtc < dayEnd ? s.EndUtc : dayEnd;
+            (from, to) = ClampToSchedule(from, to, dayRo, sched); // doar timpul din program
             if (to <= from) continue;
             var len = to - from;
 

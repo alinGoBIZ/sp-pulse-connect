@@ -10,6 +10,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Screenshot> Screenshots => Set<Screenshot>();
     public DbSet<Settings> Settings => Set<Settings>();
     public DbSet<Department> Departments => Set<Department>();
+    public DbSet<WorkSchedule> WorkSchedules => Set<WorkSchedule>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {

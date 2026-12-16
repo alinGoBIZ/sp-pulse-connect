@@ -3,3 +3,5 @@ Pre-flight: shared interfaces — DashboardService (Task 1) consumed by Pages (T
 Task 1: complete (HEAD 90fc83e, tests: dotnet test -> exit 0 — 51 passed (log: task-1-tests.log))
 Task 2: complete (3b5c7c0, tests: dotnet test -> 55 passed (log: task-2-tests.log))
 Task 3: complete (54e2793, tests: dotnet test -> 58 passed (log: task-3-tests.log))
+Task 4: Ruling: Employees.cshtml folosea InformedAtUtc!.Value fara garda — pica la un angajat informat fara data (ex. seed de test). Reparat cu 'is DateTime' — cost daca gresesc: nul; afiseaza badge-ul fara linia 'din <data>'.
+Task 4: complete (0024d09, tests: dotnet test -> 60 passed (log: task-4-tests.log))
