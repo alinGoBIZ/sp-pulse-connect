@@ -22,7 +22,11 @@ public sealed class TrayApp : ApplicationContext
     };
 
     private readonly NotifyIcon _icon;
+    private readonly IWindowProbe _probe;
     private readonly ActivityTracker _tracker;
+    private readonly UsbWatcher _usb = new();
+    private readonly OpenFileCollector _files = new();
+    private readonly List<Monitorizare.Shared.UsbEventDto> _usbPending = new();
     private readonly OfflineQueue _queue;
     private readonly Uploader _uploader;
     private readonly LocalHistory _history;
@@ -39,15 +43,17 @@ public sealed class TrayApp : ApplicationContext
         Directory.CreateDirectory(AgentSettings.DataDir);
         _queue = new OfflineQueue(Path.Combine(AgentSettings.DataDir, "queue.json"));
         _history = new LocalHistory(AgentSettings.DataDir);
-        _tracker = new ActivityTracker(new Win32Probe(), TimeSpan.FromSeconds(300));
+        _probe = new Win32Probe();
+        _tracker = new ActivityTracker(_probe, TimeSpan.FromSeconds(300));
         _uploader = new Uploader(new HttpClient { BaseAddress = new Uri(settings.ServerUrl), Timeout = TimeSpan.FromSeconds(30) }, _queue, settings.Token);
         _uploader.Sent += batch => _history.Add(batch);
 
         var menu = new ContextMenuStrip();
         menu.Items.Add("Ce se colectează despre mine", null, (_, _) => ShowMyData());
         menu.Items.Add("Despre", null, (_, _) => MessageBox.Show(
-            "Agent de monitorizare a activității.\n\nÎnregistrează aplicația și fereastra activă și perioadele de inactivitate. " +
-            "Nu înregistrează tastele apăsate și nici conținutul mesajelor.\n\nServer: " + settings.ServerUrl,
+            "Agent de monitorizare a activității.\n\nÎnregistrează aplicația și fereastra activă, perioadele de inactivitate, " +
+            "numele documentelor deschise (din titlul ferestrei) și conectarea/deconectarea stick-urilor USB. " +
+            "Nu citește conținutul fișierelor și nici al mesajelor.\n\nServer: " + settings.ServerUrl,
             "Despre", MessageBoxButtons.OK, MessageBoxIcon.Information));
 
         _icon = new NotifyIcon
@@ -59,7 +65,13 @@ public sealed class TrayApp : ApplicationContext
         };
         _icon.DoubleClick += (_, _) => ShowMyData();
 
-        _tickTimer.Tick += (_, _) => _tracker.Tick(DateTime.UtcNow);
+        _tickTimer.Tick += (_, _) =>
+        {
+            var now = DateTime.UtcNow;
+            _tracker.Tick(now);
+            var fg = _probe.GetForeground();
+            _files.Observe(fg.Process, fg.Title, now); // numele documentului din titlu (fără conținut)
+        };
         _flushTimer.Tick += async (_, _) => await FlushAsync();
         _configTimer.Tick += async (_, _) => await RefreshConfigAsync();
         _shotTimer.Tick += async (_, _) => await TakeScreenshotAsync();
@@ -82,6 +94,12 @@ public sealed class TrayApp : ApplicationContext
         {
             _queue.Enqueue(_tracker.Drain(DateTime.UtcNow));
             SetStatus(await _uploader.FlushAsync());
+
+            // USB + documente deschise (best-effort; ClientId stabil → serverul deduplică la reîncercare).
+            _usbPending.AddRange(_usb.Poll(DateTime.UtcNow));
+            if (await _uploader.SendUsbAsync(_usbPending)) _usbPending.Clear();
+            var files = _files.Pending();
+            if (await _uploader.SendFilesAsync(files)) _files.Remove(files.Select(f => f.ClientId));
         }
         finally { _busy = false; }
     }

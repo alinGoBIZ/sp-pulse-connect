@@ -47,6 +47,27 @@ public class WorkSchedule
     public bool IsWorkDay(DayOfWeek d) => WorkDays.Contains((char)('0' + (int)d));
 }
 
+/// <summary>Montare/demontare a unui dispozitiv USB de stocare pe PC-ul angajatului.</summary>
+public class UsbEvent
+{
+    public long Id { get; set; }
+    public int EmployeeId { get; set; }
+    public Guid ClientId { get; set; }
+    public string Action { get; set; } = "";     // „conectat” / „deconectat”
+    public string DeviceName { get; set; } = "";
+    public DateTime WhenUtc { get; set; }
+}
+
+/// <summary>Document deschis (nume din titlul ferestrei).</summary>
+public class OpenFile
+{
+    public long Id { get; set; }
+    public int EmployeeId { get; set; }
+    public Guid ClientId { get; set; }
+    public string Path { get; set; } = "";
+    public DateTime WhenUtc { get; set; }
+}
+
 public enum Category { Neutral, Productive, Unproductive }
 
 public class AppCategory

@@ -6,3 +6,4 @@ Task 3: complete (54e2793, tests: dotnet test -> 58 passed (log: task-3-tests.lo
 Task 4: Ruling: Employees.cshtml folosea InformedAtUtc!.Value fara garda — pica la un angajat informat fara data (ex. seed de test). Reparat cu 'is DateTime' — cost daca gresesc: nul; afiseaza badge-ul fara linia 'din <data>'.
 Task 4: complete (0024d09, tests: dotnet test -> 60 passed (log: task-4-tests.log))
 Task 5: complete (c16aff5, tests: dotnet test -> 64 passed (log: task-5-tests.log))
+Task 6: complete (5cdefe8, tests: dotnet test -> 68 passed (log: task-6-tests.log))

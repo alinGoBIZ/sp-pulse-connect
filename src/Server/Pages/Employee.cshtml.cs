@@ -18,6 +18,8 @@ public class EmployeeModel(AppDb db, ReportService reports, IConfiguration cfg) 
     public IReadOnlyList<TimelineSegment> Timeline { get; private set; } = [];
     public IReadOnlyList<HeatCell> Heatmap { get; private set; } = [];
     public IReadOnlyList<Screenshot> Screenshots { get; private set; } = [];
+    public IReadOnlyList<UsbEvent> UsbEvents { get; private set; } = [];
+    public IReadOnlyList<OpenFile> OpenFiles { get; private set; } = [];
 
     /// <summary>Fereastra barei zilei (ora RO).</summary>
     public const int BarStartHour = 7;
@@ -44,6 +46,10 @@ public class EmployeeModel(AppDb db, ReportService reports, IConfiguration cfg) 
         var to = ReportService.DayStartUtc(Day.AddDays(1));
         Screenshots = await db.Screenshots.Where(s => s.EmployeeId == id && s.TakenUtc >= from && s.TakenUtc < to)
             .OrderBy(s => s.TakenUtc).ToListAsync();
+        UsbEvents = await db.UsbEvents.Where(u => u.EmployeeId == id && u.WhenUtc >= from && u.WhenUtc < to)
+            .OrderBy(u => u.WhenUtc).ToListAsync();
+        OpenFiles = await db.OpenFiles.Where(f => f.EmployeeId == id && f.WhenUtc >= from && f.WhenUtc < to)
+            .OrderBy(f => f.WhenUtc).ToListAsync();
         return Page();
     }
 

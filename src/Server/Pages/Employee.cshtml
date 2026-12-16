@@ -84,6 +84,47 @@ else
     <div style="height:@(40 + Model.Summary.TopApps.Count * 32)px" class="mb-4"><canvas id="apps"></canvas></div>
 }
 
+<div class="row g-4 mb-4">
+    <div class="col-12 col-lg-6">
+        <h2 class="h5">Documente deschise</h2>
+        @if (Model.OpenFiles.Count == 0)
+        {
+            <p class="text-muted">Niciun document în această zi.</p>
+        }
+        else
+        {
+            <ul class="list-group">
+                @foreach (var f in Model.OpenFiles)
+                {
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span class="text-truncate" style="max-width:70%">@f.Path</span>
+                        <span class="text-muted small">@ReportService.ToRomania(f.WhenUtc).ToString("HH:mm")</span>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+    <div class="col-12 col-lg-6">
+        <h2 class="h5">Dispozitive USB</h2>
+        @if (Model.UsbEvents.Count == 0)
+        {
+            <p class="text-muted">Niciun eveniment USB în această zi.</p>
+        }
+        else
+        {
+            <ul class="list-group">
+                @foreach (var u in Model.UsbEvents)
+                {
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span><span class="badge @(u.Action == "conectat" ? "bg-warning text-dark" : "bg-secondary") me-2">@u.Action</span>@u.DeviceName</span>
+                        <span class="text-muted small">@ReportService.ToRomania(u.WhenUtc).ToString("HH:mm")</span>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+</div>
+
 @if (Model.Screenshots.Count > 0)
 {
     <h2 class="h5">Capturi de ecran</h2>

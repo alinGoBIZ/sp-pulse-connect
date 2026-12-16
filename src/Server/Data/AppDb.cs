@@ -12,6 +12,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Department> Departments => Set<Department>();
     public DbSet<WorkSchedule> WorkSchedules => Set<WorkSchedule>();
     public DbSet<Monitorizare.Server.Alerts.AlertRule> AlertRules => Set<Monitorizare.Server.Alerts.AlertRule>();
+    public DbSet<UsbEvent> UsbEvents => Set<UsbEvent>();
+    public DbSet<OpenFile> OpenFiles => Set<OpenFile>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {

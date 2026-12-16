@@ -45,6 +45,55 @@ public static class AgentEndpoints
             return Results.Ok(new { accepted = added });
         });
 
+        g.MapPost("/usb", async (HttpContext ctx, UsbEventDto[] batch, AppDb db) =>
+        {
+            var (emp, error) = await AuthenticateAsync(ctx, db);
+            if (emp is null) return error!;
+            if (batch.Length > MaxBatch) return Results.BadRequest($"Maxim {MaxBatch} evenimente pe lot.");
+
+            var ids = batch.Select(d => d.ClientId).Distinct().ToList();
+            var existing = (await db.UsbEvents.Where(u => ids.Contains(u.ClientId)).Select(u => u.ClientId).ToListAsync()).ToHashSet();
+            var added = 0;
+            foreach (var d in batch)
+            {
+                if (!existing.Add(d.ClientId)) continue; // dedupe după ClientId
+                db.UsbEvents.Add(new UsbEvent
+                {
+                    EmployeeId = emp.Id, ClientId = d.ClientId,
+                    Action = Truncate(d.Action, 32), DeviceName = Truncate(d.DeviceName, 256),
+                    WhenUtc = DateTime.SpecifyKind(d.WhenUtc, DateTimeKind.Utc),
+                });
+                added++;
+            }
+            emp.LastSeenUtc = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+            return Results.Ok(new { accepted = added });
+        });
+
+        g.MapPost("/files", async (HttpContext ctx, OpenFileDto[] batch, AppDb db) =>
+        {
+            var (emp, error) = await AuthenticateAsync(ctx, db);
+            if (emp is null) return error!;
+            if (batch.Length > MaxBatch) return Results.BadRequest($"Maxim {MaxBatch} fișiere pe lot.");
+
+            var ids = batch.Select(d => d.ClientId).Distinct().ToList();
+            var existing = (await db.OpenFiles.Where(f => ids.Contains(f.ClientId)).Select(f => f.ClientId).ToListAsync()).ToHashSet();
+            var added = 0;
+            foreach (var d in batch)
+            {
+                if (!existing.Add(d.ClientId)) continue;
+                db.OpenFiles.Add(new OpenFile
+                {
+                    EmployeeId = emp.Id, ClientId = d.ClientId,
+                    Path = Truncate(d.Path, 512), WhenUtc = DateTime.SpecifyKind(d.WhenUtc, DateTimeKind.Utc),
+                });
+                added++;
+            }
+            emp.LastSeenUtc = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+            return Results.Ok(new { accepted = added });
+        });
+
         g.MapGet("/config", async (HttpContext ctx, AppDb db) =>
         {
             var (emp, error) = await AuthenticateAsync(ctx, db);
