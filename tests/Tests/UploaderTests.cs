@@ -106,9 +106,9 @@ public class UploaderTests : IDisposable
     }
 
     [Theory]
-    [InlineData(UploadStatus.Ok, "Monitorizare activă")]
-    [InlineData(UploadStatus.Offline, "Monitorizare activă — server indisponibil, datele se păstrează local")]
-    [InlineData(UploadStatus.NotAuthorized, "Monitorizare inactivă — contactați managerul")]
+    [InlineData(UploadStatus.Ok, "SP Pulse Connect — activ")]
+    [InlineData(UploadStatus.Offline, "SP Pulse Connect — activ, server indisponibil, datele se păstrează local")]
+    [InlineData(UploadStatus.NotAuthorized, "SP Pulse Connect — inactiv, contactați managerul")]
     public void StatusText_ForEachUploadStatus(UploadStatus s, string expected) =>
         Assert.Equal(expected, TrayApp.StatusText(s));
 }

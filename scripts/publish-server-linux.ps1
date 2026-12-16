@@ -20,7 +20,7 @@ if ($LASTEXITCODE -ne 0) { throw "Publicarea serverului a eșuat." }
 Remove-Item "$Output\appsettings.Development.json" -ErrorAction SilentlyContinue
 
 # Fișiere de deployment alături de binar (inclusiv instalatorul unic pentru VPS).
-Copy-Item "$root\deploy\monitorizare.service", "$root\deploy\Caddyfile", "$root\deploy\install-on-vps.sh" $Output -Force
+Copy-Item "$root\deploy\sp-pulse-connect.service", "$root\deploy\Caddyfile", "$root\deploy\install-on-vps.sh" $Output -Force
 Copy-Item "$root\deploy\appsettings.Production.sample.json" (Join-Path $Output 'appsettings.Production.json') -Force
 
 Write-Host "Gata: $Output" -ForegroundColor Green

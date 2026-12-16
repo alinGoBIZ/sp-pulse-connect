@@ -6,7 +6,7 @@ namespace Monitorizare.Agent;
 public sealed record AgentSettings(string ServerUrl, string Token)
 {
     public static string DataDir { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Monitorizare");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SPPulseConnect");
 
     public static AgentSettings? Load(out string error)
     {

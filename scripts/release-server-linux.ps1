@@ -7,16 +7,16 @@
 
 .EXAMPLE
   .\scripts\release-server-linux.ps1 -Version v1.0.0
-  .\scripts\release-server-linux.ps1 -Version v1.0.0 -Repo firma/monitorizare
+  .\scripts\release-server-linux.ps1 -Version v1.0.0 -Repo firma/sp-pulse-connect
 #>
 param(
     [Parameter(Mandatory)][string]$Version,
     [string]$Repo,
-    [string]$Notes = "Server Monitorizare (linux-x64). Instalare: vezi docs/INSTALARE.md."
+    [string]$Notes = "Server SP Pulse Connect (linux-x64). Instalare: vezi docs/INSTALARE.md."
 )
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
-$asset = 'monitorizare-server-linux-x64.tar.gz'
+$asset = 'sp-pulse-connect-server-linux-x64.tar.gz'
 
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
     throw "Nu găsesc 'gh' (GitHub CLI). Instalați-l (winget install GitHub.cli) și rulați 'gh auth login'."
