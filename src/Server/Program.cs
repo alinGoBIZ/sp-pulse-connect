@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using Monitorizare.Server.Api;
 using Monitorizare.Server.Data;
+using Monitorizare.Server.Jobs;
+using Monitorizare.Server.Reports;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -9,6 +11,10 @@ var storageRoot = AgentEndpoints.StorageRoot(builder.Configuration);
 Directory.CreateDirectory(storageRoot);
 builder.Services.AddDbContext<AppDb>(o => o.UseSqlite(
     builder.Configuration.GetConnectionString("Db") ?? $"Data Source={Path.Combine(storageRoot, "monitorizare.db")}"));
+
+builder.Services.AddScoped<ReportService>();
+if (!builder.Environment.IsEnvironment("Testing"))
+    builder.Services.AddHostedService<RetentionJob>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(o =>
