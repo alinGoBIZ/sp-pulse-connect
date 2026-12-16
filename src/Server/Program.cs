@@ -67,11 +67,28 @@ using (var scope = app.Services.CreateScope())
     if (app.Environment.IsDevelopment() && args.Contains("--seed-demo")) DemoData.Seed(db);
 }
 
-if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing"))
+// Pe Linux rulăm în spatele unui reverse-proxy (Caddy/Nginx) care termină TLS și redirecționează
+// HTTP→HTTPS la margine. Atunci Kestrel ascultă doar HTTP pe localhost, deci NU redirecționăm noi către
+// HTTPS (ar trimite către https://127.0.0.1) — doar onorăm X-Forwarded-Proto. Setați "ReverseProxy": true.
+var behindProxy = app.Configuration.GetValue<bool>("ReverseProxy");
+var isDevOrTest = app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing");
+
+if (behindProxy)
+    app.UseForwardedHeaders(new Microsoft.AspNetCore.Builder.ForwardedHeadersOptions
+    {
+        // Doar proxy-ul local (loopback, de încredere implicit) poate ajunge la Kestrel.
+        ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+                         | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto,
+    });
+
+if (!isDevOrTest)
 {
     app.UseExceptionHandler("/Error");
-    app.UseHsts();
-    app.UseHttpsRedirection();
+    if (!behindProxy)
+    {
+        app.UseHsts();
+        app.UseHttpsRedirection();
+    }
 }
 
 app.UseStaticFiles();
