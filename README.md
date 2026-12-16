@@ -24,6 +24,7 @@ ce PC-ul e marcat ca „informat".
 
 - **Instalare server (VPS / Windows):** [`docs/INSTALARE.md`](docs/INSTALARE.md)
 - **Brief de instalare pentru un agent automat (Codex etc.):** [`docs/BRIEF-CODEX.md`](docs/BRIEF-CODEX.md)
+- **Release și semnare a agentului (auto-update):** [`docs/RELEASE-AGENT.md`](docs/RELEASE-AGENT.md)
 
 ## Build și teste
 
