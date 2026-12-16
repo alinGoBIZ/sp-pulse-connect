@@ -97,7 +97,7 @@ public class ReportTests
     }
 
     [Fact]
-    public async Task Purge_RemovesOlderThan90Days()
+    public async Task Purge_RemovesOlderThan30Days()
     {
         var (db, conn) = TestDb.Create();
         using var _ = conn;
@@ -109,12 +109,12 @@ public class ReportTests
             var emp = new Employee { Name = "Ana", AgentToken = "t", IsInformed = true };
             db.Employees.Add(emp);
             db.SaveChanges();
-            AddSession(db, emp.Id, "old", "", now.AddDays(-91), TimeSpan.FromMinutes(1));
-            AddSession(db, emp.Id, "new", "", now.AddDays(-89), TimeSpan.FromMinutes(1));
+            AddSession(db, emp.Id, "old", "", now.AddDays(-31), TimeSpan.FromMinutes(1));
+            AddSession(db, emp.Id, "new", "", now.AddDays(-29), TimeSpan.FromMinutes(1));
             File.WriteAllBytes(Path.Combine(root, "screenshots", "old.jpg"), new byte[] { 1 });
             File.WriteAllBytes(Path.Combine(root, "screenshots", "new.jpg"), new byte[] { 1 });
-            db.Screenshots.Add(new Screenshot { EmployeeId = emp.Id, TakenUtc = now.AddDays(-91), FilePath = Path.Combine("screenshots", "old.jpg") });
-            db.Screenshots.Add(new Screenshot { EmployeeId = emp.Id, TakenUtc = now.AddDays(-89), FilePath = Path.Combine("screenshots", "new.jpg") });
+            db.Screenshots.Add(new Screenshot { EmployeeId = emp.Id, TakenUtc = now.AddDays(-31), FilePath = Path.Combine("screenshots", "old.jpg") });
+            db.Screenshots.Add(new Screenshot { EmployeeId = emp.Id, TakenUtc = now.AddDays(-29), FilePath = Path.Combine("screenshots", "new.jpg") });
             db.SaveChanges();
 
             await RetentionJob.PurgeAsync(db, now, root);
@@ -127,3 +127,4 @@ public class ReportTests
         finally { Directory.Delete(root, true); }
     }
 }
+

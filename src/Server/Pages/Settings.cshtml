@@ -9,37 +9,14 @@
 }
 
 <form method="post" style="max-width:520px">
-    <div class="form-check form-switch mb-2">
-        <input class="form-check-input" type="checkbox" role="switch" asp-for="ScreenshotsEnabled" />
-        <label class="form-check-label" asp-for="ScreenshotsEnabled">Capturi de ecran periodice</label>
-    </div>
-    <p class="text-muted small">
-        Activați doar dacă este necesar și menționat în informarea angajaților. Angajatul vede o notificare la fiecare captură.
-    </p>
-    <div class="mb-3">
-        <label class="form-label" asp-for="ScreenshotIntervalMinutes">Interval capturi (minute)</label>
-        <input class="form-control" asp-for="ScreenshotIntervalMinutes" type="number" min="1" max="240" />
-    </div>
     <div class="mb-3">
         <label class="form-label" asp-for="IdleThresholdMinutes">Inactiv după (minute fără mouse/tastatură)</label>
         <input class="form-control" asp-for="IdleThresholdMinutes" type="number" min="1" max="60" />
     </div>
     <hr class="my-4" />
-    <h2 class="h6">Înregistrarea tastelor</h2>
-    <div class="alert alert-danger small">
-        <strong>Atenție juridică.</strong> Înregistrarea tastelor este foarte intruzivă. În UE/România este, în general,
-        disproporționată și poate fi ilegală fără o justificare solidă. Nu o activați fără aprobarea scrisă a unui jurist
-        și fără ca angajatul să fie informat explicit. Managerii de parole și paginile bancare sunt excluse automat;
-        agentul arată angajatului textul înregistrat în „Ce se colectează despre mine”. Vezi INSTALARE.md.
-    </div>
-    <div class="form-check form-switch mb-3">
-        <input class="form-check-input" type="checkbox" role="switch" asp-for="KeystrokesEnabled" />
-        <label class="form-check-label" asp-for="KeystrokesEnabled">Activează înregistrarea tastelor (doar pentru angajați informați)</label>
-    </div>
-
-    <hr class="my-4" />
+    <p class="text-muted small">Capturile automate, tastele și documentele nu sunt colectate.</p>
     <h2 class="h6">Program de lucru</h2>
-    <p class="text-muted small">Doar timpul lucrat în acest interval și în zilele bifate se numără în panou. Lăsați orele egale (00:00–00:00) pentru „non-stop”. Pentru tură de noapte, puneți ora de început după cea de sfârșit (ex. 22:00–06:00).</p>
+    <p class="text-muted small">Agentul actual colectează numai în intervalul și zilele configurate. Orele trebuie să fie diferite. Pentru tură de noapte, puneți ora de început după cea de sfârșit (ex. 22:00–06:00).</p>
     <div class="row g-2 mb-2" style="max-width:320px">
         <div class="col">
             <label class="form-label" asp-for="WorkStart">De la</label>
@@ -70,6 +47,7 @@
         <div class="form-text">Gol = înscriere dezactivată. Bootstrapper-ul <code>install-agent.ps1</code> folosește acest cod ca să înscrie un PC nou. Schimbă-l oricând pentru a-l roti; agenții deja înscriși nu sunt afectați.</div>
     </div>
 
-    <p class="text-muted small">Datele mai vechi de 90 de zile se șterg automat.</p>
+    <p class="text-muted small">Datele mai vechi de 30 de zile se șterg automat.</p>
     <button class="btn btn-primary" type="submit">Salvează</button>
 </form>
+

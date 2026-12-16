@@ -15,7 +15,6 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<UsbEvent> UsbEvents => Set<UsbEvent>();
     public DbSet<OpenFile> OpenFiles => Set<OpenFile>();
     public DbSet<AgentPackage> AgentPackages => Set<AgentPackage>();
-    public DbSet<Keystroke> Keystrokes => Set<Keystroke>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -34,3 +33,4 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
                     : new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime?, DateTime?>(v => v, v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v));
     }
 }
+

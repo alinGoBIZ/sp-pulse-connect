@@ -20,7 +20,6 @@ public class EmployeeModel(AppDb db, ReportService reports, IConfiguration cfg) 
     public IReadOnlyList<Screenshot> Screenshots { get; private set; } = [];
     public IReadOnlyList<UsbEvent> UsbEvents { get; private set; } = [];
     public IReadOnlyList<OpenFile> OpenFiles { get; private set; } = [];
-    public IReadOnlyList<Keystroke> Keystrokes { get; private set; } = [];
     public WorkSchedule Schedule { get; private set; } = new();
 
     /// <summary>Fereastra barei zilei (ora RO).</summary>
@@ -53,8 +52,6 @@ public class EmployeeModel(AppDb db, ReportService reports, IConfiguration cfg) 
             .OrderBy(u => u.WhenUtc).ToListAsync();
         OpenFiles = await db.OpenFiles.Where(f => f.EmployeeId == id && f.WhenUtc >= from && f.WhenUtc < to)
             .OrderBy(f => f.WhenUtc).ToListAsync();
-        Keystrokes = await db.Keystrokes.Where(k => k.EmployeeId == id && k.StartUtc >= from && k.StartUtc < to)
-            .OrderBy(k => k.StartUtc).ToListAsync();
         return Page();
     }
 
@@ -64,7 +61,8 @@ public class EmployeeModel(AppDb db, ReportService reports, IConfiguration cfg) 
         if (shot is null) return NotFound();
         var root = Path.GetFullPath(AgentEndpoints.StorageRoot(cfg));
         var full = Path.GetFullPath(Path.Combine(root, shot.FilePath));
-        if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !System.IO.File.Exists(full)) return NotFound();
+        if (!full.StartsWith(Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) || !System.IO.File.Exists(full)) return NotFound();
         return PhysicalFile(full, "image/jpeg");
     }
 }
+

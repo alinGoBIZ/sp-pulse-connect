@@ -9,9 +9,16 @@ public class AgentApiTests : IDisposable
     private readonly TestServer _server = new();
     public void Dispose() => _server.Dispose();
 
+    private static DateTime RecentWorkTime()
+    {
+        var date = DateTime.UtcNow.Date.AddDays(-1);
+        while (date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday) date = date.AddDays(-1);
+        return date.AddHours(9);
+    }
+
     private static ActivityDto Dto(string title = "Raport.xlsx - Excel", int seconds = 60) =>
-        new(Guid.NewGuid(), "EXCEL", title, new DateTime(2026, 12, 16, 8, 0, 0, DateTimeKind.Utc),
-            new DateTime(2026, 12, 16, 8, 0, 0, DateTimeKind.Utc).AddSeconds(seconds), false);
+        new(Guid.NewGuid(), "EXCEL", title, RecentWorkTime(),
+            RecentWorkTime().AddSeconds(seconds), false);
 
     private record Accepted(int accepted);
 
@@ -55,14 +62,13 @@ public class AgentApiTests : IDisposable
     }
 
     [Fact]
-    public async Task LongDiacriticTitle_TruncatedTo512()
+    public async Task WindowTitle_IsNotStored()
     {
         var emp = _server.AddEmployee("Ana", informed: true);
         var title = string.Concat(Enumerable.Repeat("Ședință țară ", 100));
         (await _server.AgentClient(emp.AgentToken).PostAsJsonAsync("/api/agent/activity", new[] { Dto(title) })).EnsureSuccessStatusCode();
         var saved = _server.WithDb(db => db.Sessions.Single().WindowTitle);
-        Assert.Equal(512, saved.Length);
-        Assert.StartsWith("Ședință țară", saved);
+        Assert.Empty(saved);
     }
 
     [Fact]
@@ -87,18 +93,18 @@ public class AgentApiTests : IDisposable
         var emp = _server.AddEmployee("Ana", informed: true);
         var form = new MultipartFormDataContent { { new ByteArrayContent(new byte[] { 1, 2, 3 }), "file", "s.jpg" } };
         var res = await _server.AgentClient(emp.AgentToken).PostAsync("/api/agent/screenshot", form);
-        Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
+        Assert.Equal(HttpStatusCode.Gone, res.StatusCode);
     }
 
     [Fact]
-    public async Task Screenshot_SavedWhenEnabled()
+    public async Task Screenshot_AlwaysRejectedEvenWithLegacySetting()
     {
         var emp = _server.AddEmployee("Ana", informed: true);
         _server.WithDb(db => { db.Settings.Single().ScreenshotsEnabled = true; return db.SaveChanges(); });
         var form = new MultipartFormDataContent { { new ByteArrayContent(new byte[] { 1, 2, 3 }), "file", "s.jpg" } };
         var res = await _server.AgentClient(emp.AgentToken).PostAsync("/api/agent/screenshot", form);
-        res.EnsureSuccessStatusCode();
-        var path = _server.WithDb(db => db.Screenshots.Single().FilePath);
-        Assert.True(File.Exists(Path.Combine(_server.StorageRoot, path)));
+        Assert.Equal(HttpStatusCode.Gone, res.StatusCode);
+        Assert.Equal(0, _server.WithDb(db => db.Screenshots.Count()));
     }
 }
+

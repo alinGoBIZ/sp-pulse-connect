@@ -27,15 +27,18 @@ public static class AgentEndpoints
                 .Select(s => s.ClientSessionId).ToListAsync()).ToHashSet();
 
             var added = 0;
+            var now = DateTime.UtcNow;
+            var policy = await CollectionPolicyAsync(db);
             foreach (var d in batch)
             {
+                if (d.EndUtc - d.StartUtc > TimeSpan.FromMinutes(5) || !policy.IsWithinWorkSchedule(DateTime.SpecifyKind(d.StartUtc, DateTimeKind.Utc)) || !policy.IsWithinWorkSchedule(DateTime.SpecifyKind(d.EndUtc > d.StartUtc ? d.EndUtc.AddTicks(-1) : d.EndUtc, DateTimeKind.Utc)) || d.StartUtc < now.AddDays(-30) || d.EndUtc < now.AddDays(-30) || d.EndUtc > now.AddMinutes(5) || (emp.InformedAtUtc is DateTime informed && d.StartUtc < informed)) continue;
                 if (!existing.Add(d.ClientSessionId)) continue; // deja salvată sau dublură în lot
                 db.Sessions.Add(new ActivitySession
                 {
                     EmployeeId = emp.Id,
                     ClientSessionId = d.ClientSessionId,
                     ProcessName = Truncate(d.ProcessName, 128),
-                    WindowTitle = Truncate(d.WindowTitle, ActivitySession.MaxTitleLength),
+                    WindowTitle = "", // minimizare: nu persistăm titlurile ferestrelor
                     StartUtc = DateTime.SpecifyKind(d.StartUtc, DateTimeKind.Utc),
                     EndUtc = DateTime.SpecifyKind(d.EndUtc, DateTimeKind.Utc),
                     IsIdle = d.IsIdle,
@@ -56,8 +59,11 @@ public static class AgentEndpoints
             var ids = batch.Select(d => d.ClientId).Distinct().ToList();
             var existing = (await db.UsbEvents.Where(u => ids.Contains(u.ClientId)).Select(u => u.ClientId).ToListAsync()).ToHashSet();
             var added = 0;
+            var now = DateTime.UtcNow;
+            var policy = await CollectionPolicyAsync(db);
             foreach (var d in batch)
             {
+                if (!policy.IsWithinWorkSchedule(DateTime.SpecifyKind(d.WhenUtc, DateTimeKind.Utc)) || d.WhenUtc < now.AddDays(-30) || d.WhenUtc > now.AddMinutes(5) || (emp.InformedAtUtc is DateTime informed && d.WhenUtc < informed)) continue;
                 if (!existing.Add(d.ClientId)) continue; // dedupe după ClientId
                 db.UsbEvents.Add(new UsbEvent
                 {
@@ -72,76 +78,27 @@ public static class AgentEndpoints
             return Results.Ok(new { accepted = added });
         });
 
-        g.MapPost("/files", async (HttpContext ctx, OpenFileDto[] batch, AppDb db) =>
-        {
-            var (emp, error) = await AuthenticateAsync(ctx, db);
-            if (emp is null) return error!;
-            if (batch.Length > MaxBatch) return Results.BadRequest($"Maxim {MaxBatch} fișiere pe lot.");
-
-            var ids = batch.Select(d => d.ClientId).Distinct().ToList();
-            var existing = (await db.OpenFiles.Where(f => ids.Contains(f.ClientId)).Select(f => f.ClientId).ToListAsync()).ToHashSet();
-            var added = 0;
-            foreach (var d in batch)
-            {
-                if (!existing.Add(d.ClientId)) continue;
-                db.OpenFiles.Add(new OpenFile
-                {
-                    EmployeeId = emp.Id, ClientId = d.ClientId,
-                    Path = Truncate(d.Path, 512), WhenUtc = DateTime.SpecifyKind(d.WhenUtc, DateTimeKind.Utc),
-                });
-                added++;
-            }
-            emp.LastSeenUtc = DateTime.UtcNow;
-            await db.SaveChangesAsync();
-            return Results.Ok(new { accepted = added });
-        });
-
-        g.MapPost("/keys", async (HttpContext ctx, KeystrokeDto[] batch, AppDb db) =>
-        {
-            var (emp, error) = await AuthenticateAsync(ctx, db);
-            if (emp is null) return error!;
-            // Apărare în adâncime: nici informat nu înseamnă taste, dacă managerul nu a activat explicit.
-            if (!(await db.Settings.SingleAsync()).KeystrokesEnabled) return Results.StatusCode(StatusCodes.Status403Forbidden);
-            if (batch.Length > MaxBatch) return Results.BadRequest($"Maxim {MaxBatch} segmente pe lot.");
-
-            var ids = batch.Select(d => d.ClientId).Distinct().ToList();
-            var existing = (await db.Keystrokes.Where(k => ids.Contains(k.ClientId)).Select(k => k.ClientId).ToListAsync()).ToHashSet();
-            var added = 0;
-            foreach (var d in batch)
-            {
-                if (!existing.Add(d.ClientId)) continue;
-                db.Keystrokes.Add(new Keystroke
-                {
-                    EmployeeId = emp.Id, ClientId = d.ClientId,
-                    ProcessName = Truncate(d.ProcessName, 128),
-                    WindowTitle = Truncate(d.WindowTitle, ActivitySession.MaxTitleLength),
-                    Text = Truncate(d.Text, Keystroke.MaxTextLength),
-                    StartUtc = DateTime.SpecifyKind(d.StartUtc, DateTimeKind.Utc),
-                    EndUtc = DateTime.SpecifyKind(d.EndUtc, DateTimeKind.Utc),
-                });
-                added++;
-            }
-            emp.LastSeenUtc = DateTime.UtcNow;
-            await db.SaveChangesAsync();
-            return Results.Ok(new { accepted = added });
-        });
-
+        // Endpointuri vechi: refuz definitiv; nu citim și nu stocăm corpul cererii.
+        g.MapPost("/keys", () => Results.StatusCode(StatusCodes.Status410Gone));
+        g.MapPost("/files", () => Results.StatusCode(StatusCodes.Status410Gone));
         g.MapGet("/config", async (HttpContext ctx, AppDb db) =>
         {
             var (emp, error) = await AuthenticateAsync(ctx, db);
             if (emp is null) return error!;
-            var s = await db.Settings.SingleAsync();
-            return Results.Ok(new AgentConfigDto(s.ScreenshotsEnabled, s.ScreenshotIntervalMinutes, s.IdleThresholdSeconds, s.KeystrokesEnabled));
+            var policy = await CollectionPolicyAsync(db);
+            await db.SaveChangesAsync();
+            return Results.Ok(policy);
         });
 
         g.MapPost("/enroll", async (EnrollRequestDto req, AppDb db, ILoggerFactory lf) =>
         {
             var secret = (await db.Settings.SingleAsync()).EnrollmentSecret;
-            if (string.IsNullOrEmpty(secret) || !FixedEquals(secret, req.Secret))
+            if (string.IsNullOrEmpty(secret) || string.IsNullOrEmpty(req.Secret) || !FixedEquals(secret, req.Secret))
                 return Results.StatusCode(StatusCodes.Status403Forbidden);
 
+            if (string.IsNullOrWhiteSpace(req.Secret)) return Results.StatusCode(StatusCodes.Status403Forbidden);
             var name = string.IsNullOrWhiteSpace(req.MachineName) ? "PC nou" : Truncate(req.MachineName, 128);
-            var emp = new Employee { Name = name, IsInformed = false, AgentToken = Guid.NewGuid().ToString("N") };
+            var emp = new Employee { Name = name, IsInformed = false, AgentToken = Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlEncode(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)) };
             db.Employees.Add(emp);
             await db.SaveChangesAsync();
             lf.CreateLogger("Enroll").LogInformation("Înscriere agent nou: {Name} (neinformat)", name);
@@ -167,23 +124,15 @@ public static class AgentEndpoints
             return Results.File(pkg.FilePath, "application/zip", $"agent-{version}.zip");
         });
 
-        g.MapPost("/screenshot", async (HttpContext ctx, IFormFile file, AppDb db, IConfiguration cfg) =>
-        {
-            var (emp, error) = await AuthenticateAsync(ctx, db);
-            if (emp is null) return error!;
-            if (!(await db.Settings.SingleAsync()).ScreenshotsEnabled) return Results.StatusCode(StatusCodes.Status403Forbidden);
-            if (file.Length is 0 or > 5_000_000) return Results.BadRequest("Fișier invalid.");
+        g.MapPost("/screenshot", () => Results.StatusCode(StatusCodes.Status410Gone));
+    }
 
-            var now = DateTime.UtcNow;
-            var relative = Path.Combine("screenshots", emp.Id.ToString(), $"{now:yyyyMMddHHmmssfff}.jpg");
-            var full = Path.Combine(StorageRoot(cfg), relative);
-            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-            await using (var fs = File.Create(full)) await file.CopyToAsync(fs);
-
-            db.Screenshots.Add(new Screenshot { EmployeeId = emp.Id, TakenUtc = now, FilePath = relative });
-            await db.SaveChangesAsync();
-            return Results.Ok();
-        }).DisableAntiforgery();
+    private static async Task<AgentConfigDto> CollectionPolicyAsync(AppDb db)
+    {
+        var settings = await db.Settings.SingleAsync();
+        var w = await db.WorkSchedules.OrderBy(x => x.Id).FirstOrDefaultAsync()
+            ?? new WorkSchedule { StartLocal = new(8, 0), EndLocal = new(18, 0), WorkDays = "12345" };
+        return new AgentConfigDto(false, 10, settings.IdleThresholdSeconds, w.StartLocal.ToString("HH:mm"), w.EndLocal.ToString("HH:mm"), w.WorkDays);
     }
 
     public static string StorageRoot(IConfiguration cfg) => cfg["Storage:Root"] ?? "data";
@@ -210,6 +159,9 @@ public static class AgentEndpoints
         if (requireInformed && !emp.IsInformed) return (null, Results.StatusCode(StatusCodes.Status403Forbidden));
         // Agentul își raportează versiunea; se persistă la următorul SaveChanges al endpointului.
         var ver = ctx.Request.Headers["X-Agent-Version"].ToString();
+        // Versiunea minimă este o gardă de compatibilitate, nu un factor de autentificare.
+        if (requireInformed && (!Version.TryParse(ver, out var version) || version < new Version(1, 1, 0)))
+            return (null, Results.StatusCode(StatusCodes.Status403Forbidden));
         if (!string.IsNullOrWhiteSpace(ver)) emp.AgentVersion = Truncate(ver, 32);
         return (emp, null);
     }
@@ -223,3 +175,4 @@ public static class AgentEndpoints
         return s[..cut];
     }
 }
+

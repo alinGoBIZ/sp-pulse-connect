@@ -65,9 +65,11 @@ public class UpdateEndpointTests
         using var s = new TestServer();
         var e = s.AddEmployee("A", informed: true);
         var c = s.AgentClient(e.AgentToken);
+        c.DefaultRequestHeaders.Remove("X-Agent-Version");
         c.DefaultRequestHeaders.Add("X-Agent-Version", "1.4.0");
         await c.PostAsJsonAsync("/api/agent/activity", Array.Empty<ActivityDto>());
         var ver = s.WithDb(db => db.Employees.Single(x => x.Id == e.Id).AgentVersion);
         Assert.Equal("1.4.0", ver);
     }
 }
+

@@ -18,7 +18,7 @@ static class Program
         }
 
         using var app = new TrayApp(settings);
-        Application.ApplicationExit += (_, _) => app.Dispose();
         Application.Run(app);
     }
 }
+

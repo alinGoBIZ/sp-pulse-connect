@@ -13,24 +13,13 @@ public class UsbFileTests : IDisposable
     private record Accepted(int accepted);
 
     [Fact]
-    public void PathFromTitle_Word_ReturnsDoc()
-    {
-        Assert.Equal("Ofertă client.docx", FileExtractor.PathFromTitle("WINWORD", "Ofertă client.docx - Word"));
-    }
-
-    [Fact]
-    public void PathFromTitle_PlainWindow_ReturnsNull()
-    {
-        Assert.Null(FileExtractor.PathFromTitle("chrome", "YouTube - Google Chrome"));
-        Assert.Null(FileExtractor.PathFromTitle("EXCEL", "Registru nou")); // fără extensie
-    }
-
-    [Fact]
     public async Task Usb_Stored_AndDeduped()
     {
         var emp = _server.AddEmployee("Ana", informed: true);
         var id = Guid.NewGuid();
-        var batch = new[] { new UsbEventDto(id, "conectat", "Kingston DT 16GB", DateTime.UtcNow) };
+        var workDate = DateTime.UtcNow.Date.AddDays(-1);
+        while (workDate.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday) workDate = workDate.AddDays(-1);
+        var batch = new[] { new UsbEventDto(id, "conectat", "Kingston DT 16GB", workDate.AddHours(9)) };
         var client = _server.AgentClient(emp.AgentToken);
 
         (await client.PostAsJsonAsync("/api/agent/usb", batch)).EnsureSuccessStatusCode();
@@ -42,25 +31,26 @@ public class UsbFileTests : IDisposable
     }
 
     [Fact]
-    public async Task Files_RejectedWhenNotInformed_403()
+    public async Task LegacyFiles_RejectedWhenNotInformed_410()
     {
         var emp = _server.AddEmployee("Ion", informed: false);
         var batch = new[] { new OpenFileDto(Guid.NewGuid(), "Buget.xlsx", DateTime.UtcNow) };
 
         var res = await _server.AgentClient(emp.AgentToken).PostAsJsonAsync("/api/agent/files", batch);
 
-        Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
+        Assert.Equal(HttpStatusCode.Gone, res.StatusCode);
         Assert.Equal(0, _server.WithDb(db => db.OpenFiles.Count()));
     }
 
     [Fact]
-    public async Task Files_Stored_WhenInformed()
+    public async Task LegacyFiles_RejectedWhenInformed()
     {
         var emp = _server.AddEmployee("Ana", informed: true);
         var batch = new[] { new OpenFileDto(Guid.NewGuid(), "Buget 2027.xlsx", DateTime.UtcNow) };
 
-        (await _server.AgentClient(emp.AgentToken).PostAsJsonAsync("/api/agent/files", batch)).EnsureSuccessStatusCode();
-
-        Assert.Equal("Buget 2027.xlsx", _server.WithDb(db => db.OpenFiles.Single().Path));
+        var res = await _server.AgentClient(emp.AgentToken).PostAsJsonAsync("/api/agent/files", batch);
+        Assert.Equal(HttpStatusCode.Gone, res.StatusCode);
+        Assert.Empty(_server.WithDb(db => db.OpenFiles.ToList()));
     }
 }
+

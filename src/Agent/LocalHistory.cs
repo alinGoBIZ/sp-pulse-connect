@@ -26,9 +26,14 @@ public sealed class LocalHistory(string dir)
         }
     }
 
+    public void PurgeExpired()
+    {
+        lock (_lock) Cleanup(DateOnly.FromDateTime(DateTime.Now));
+    }
+
     public List<ActivityDto> Today()
     {
-        lock (_lock) return Read(DateOnly.FromDateTime(DateTime.Now));
+        lock (_lock) { var today = DateOnly.FromDateTime(DateTime.Now); Cleanup(today); return Read(today); }
     }
 
     private List<ActivityDto> Read(DateOnly day)
@@ -41,8 +46,10 @@ public sealed class LocalHistory(string dir)
 
     private void Cleanup(DateOnly today)
     {
+        if (!Directory.Exists(dir)) return;
         foreach (var f in Directory.GetFiles(dir, "trimis-*.json"))
             if (DateOnly.TryParseExact(Path.GetFileNameWithoutExtension(f)["trimis-".Length..], "yyyyMMdd", out var d) && d < today.AddDays(-7))
                 File.Delete(f);
     }
 }
+

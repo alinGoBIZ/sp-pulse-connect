@@ -78,6 +78,7 @@ public class TestServer : WebApplicationFactory<Program>
     {
         var c = CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
         c.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        c.DefaultRequestHeaders.Add("X-Agent-Version", "1.1.0");
         return c;
     }
 
@@ -88,3 +89,4 @@ public class TestServer : WebApplicationFactory<Program>
         if (Directory.Exists(StorageRoot)) Directory.Delete(StorageRoot, true);
     }
 }
+

@@ -33,7 +33,7 @@ public sealed class ActivityTracker(IWindowProbe probe, TimeSpan idleThreshold)
             {
                 if (_current is { IsIdle: true }) return;
                 var lastInput = nowUtc - idle;
-                var start = _current is null || lastInput > _current.Start ? lastInput : _current.Start;
+                var start = _current is null ? nowUtc : (lastInput > _current.Start ? lastInput : _current.Start);
                 Close(start);
                 _current = new Open { Process = "", Title = "", IsIdle = true, Start = start };
                 return;
@@ -78,6 +78,11 @@ public sealed class ActivityTracker(IWindowProbe probe, TimeSpan idleThreshold)
         }
     }
 
+    public void Reset()
+    {
+        lock (_lock) { _current = null; _closed.Clear(); }
+    }
+
     private void Close(DateTime endUtc)
     {
         if (_current is null) return;
@@ -86,3 +91,4 @@ public sealed class ActivityTracker(IWindowProbe probe, TimeSpan idleThreshold)
         _current = null;
     }
 }
+

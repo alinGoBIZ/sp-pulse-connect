@@ -6,8 +6,5 @@
 pulse.exemplu.ro {
     encode zstd gzip
     reverse_proxy 127.0.0.1:5080
-    # Limita de upload trebuie să acopere pachetele de agent (~100 MB).
-    request_body {
-        max_size 200MB
-    }
 }
+

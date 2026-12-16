@@ -34,6 +34,11 @@ public sealed class OfflineQueue
         lock (_lock) return _items.Take(max).ToList();
     }
 
+    public void Clear()
+    {
+        lock (_lock) { _items.Clear(); if (File.Exists(_path)) File.Delete(_path); }
+    }
+
     public void Remove(IEnumerable<Guid> ids)
     {
         var set = ids.ToHashSet();
@@ -52,8 +57,8 @@ public sealed class OfflineQueue
         }
         catch (JsonException)
         {
-            // Nu pierdem fișierul stricat: îl păstrăm pentru diagnostic și pornim cu o coadă goală.
-            File.Move(_path, $"{_path}.corrupt-{DateTime.UtcNow:yyyyMMddHHmmss}");
+            // Nu păstrăm copii corupte ale datelor personale.
+            File.Delete(_path);
             return new();
         }
     }
@@ -66,3 +71,4 @@ public sealed class OfflineQueue
         else File.Move(tmp, _path);
     }
 }
+
