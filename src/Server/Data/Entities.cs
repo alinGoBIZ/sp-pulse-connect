@@ -11,6 +11,8 @@ public class Employee
     /// <summary>Ultima dată când serverul a primit date de la agentul acestui angajat (pentru starea live).</summary>
     public DateTime? LastSeenUtc { get; set; }
     public int? DepartmentId { get; set; }
+    /// <summary>Versiunea agentului raportată la ultima cerere (antetul X-Agent-Version).</summary>
+    public string? AgentVersion { get; set; }
 }
 
 public class ActivitySession
