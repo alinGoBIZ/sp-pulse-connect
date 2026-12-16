@@ -52,6 +52,39 @@ Pe un VPS cu **Ubuntu Server 24.04 LTS**, în spatele unui reverse-proxy **Caddy
 
 > **Actualizarea serverului** mai târziu: re-publicați (`publish-server-linux.ps1`), copiați folderul pe VPS și rulați din nou `install-on-vps.sh` cu același domeniu. Datele din `/var/lib/monitorizare` rămân neatinse.
 
+#### Instalare într-o singură comandă (din GitHub Release)
+
+În loc de `scp` + script manual, puteți publica serverul ca **GitHub Release** și instala VPS-ul cu o singură comandă.
+
+**O singură dată, pe calculatorul de dezvoltare** (necesită un repo GitHub și `gh` autentificat):
+
+```powershell
+git remote add origin https://github.com/OWNER/REPO.git   # dacă nu există deja
+git push -u origin master
+gh auth login
+.\scripts\release-server-linux.ps1 -Version v1.0.0
+```
+
+Scriptul construiește pachetul Linux, îl arhivează și îl urcă în Release-ul `v1.0.0`.
+
+**Pe VPS (Ubuntu), o singură comandă** — dacă repo-ul e **public**:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/OWNER/REPO/master/deploy/bootstrap-vps.sh \
+  | sudo bash -s -- --repo OWNER/REPO --domain monitorizare.exemplu.ro
+```
+
+Dacă repo-ul e **privat**, creați un token fin (GitHub → Settings → Developer settings → Fine-grained tokens, doar *Contents: Read-only* pe acest repo) și folosiți-l atât la descărcarea scriptului, cât și la asset:
+
+```bash
+TOKEN=github_pat_...
+curl -fsSL -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github.raw" \
+  https://api.github.com/repos/OWNER/REPO/contents/deploy/bootstrap-vps.sh \
+  | sudo bash -s -- --repo OWNER/REPO --token "$TOKEN" --domain monitorizare.exemplu.ro
+```
+
+Bootstrap-ul descarcă pachetul din Release, îl dezarhivează și rulează `install-on-vps.sh` (același instalator). Pentru o versiune anume adăugați `--version v1.1.0` (implicit `latest`). La actualizări: publicați un Release nou și rulați din nou aceeași comandă pe VPS.
+
 ### Varianta Windows
 
 1. Copiați `publish\Server` pe calculatorul-server, de ex. în `C:\Monitorizare`.
