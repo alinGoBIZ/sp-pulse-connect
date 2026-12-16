@@ -178,5 +178,6 @@
 
 - [ ] **Step 1:** `publish.ps1` rulează `dotnet publish` pentru Agent (self-contained, single-file, win-x64) și pentru Server.
 - [ ] **Step 2:** `INSTALARE.md` descrie: pornirea serverului, crearea angajaților, tokenurile, instalarea agentului cu pornire automată (shortcut în `shell:startup`), plus un model de notă de informare GDPR pentru angajați (de verificat cu un jurist).
-- [ ] **Step 3:** Verificare: rulează scriptul și pornește `.exe`-ul rezultat.
-- [ ] **Step 4:** Commit.
+- [ ] **Step 3:** Semnarea agentului: `publish.ps1` acceptă opțional un certificat sau un cont Microsoft Trusted Signing și semnează `Agent.exe` cu `signtool`. `INSTALARE.md` explică de ce e necesar (Smart App Control blochează executabilele nesemnate) și include un script care verifică starea Smart App Control pe un calculator (`HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy` → `VerifiedAndReputablePolicyState`: 0 = oprit, 1 = pornit, 2 = evaluare).
+- [ ] **Step 4:** Verificare: rulează scriptul și pornește `.exe`-ul rezultat.
+- [ ] **Step 5:** Commit.

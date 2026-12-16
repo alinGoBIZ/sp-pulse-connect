@@ -1,0 +1,96 @@
+using Microsoft.EntityFrameworkCore;
+using Monitorizare.Server.Data;
+using Monitorizare.Shared;
+
+namespace Monitorizare.Server.Api;
+
+public static class AgentEndpoints
+{
+    public const int MaxBatch = 500;
+
+    public static void MapAgentApi(this WebApplication app)
+    {
+        var g = app.MapGroup("/api/agent");
+
+        g.MapPost("/activity", async (HttpContext ctx, ActivityDto[] batch, AppDb db) =>
+        {
+            var (emp, error) = await AuthenticateAsync(ctx, db);
+            if (emp is null) return error!;
+
+            if (batch.Length > MaxBatch) return Results.BadRequest($"Maxim {MaxBatch} sesiuni pe lot.");
+            if (batch.Any(d => d.EndUtc < d.StartUtc)) return Results.BadRequest("O sesiune se termină înainte să înceapă.");
+
+            var ids = batch.Select(d => d.ClientSessionId).Distinct().ToList();
+            var existing = (await db.Sessions.Where(s => ids.Contains(s.ClientSessionId))
+                .Select(s => s.ClientSessionId).ToListAsync()).ToHashSet();
+
+            var added = 0;
+            foreach (var d in batch)
+            {
+                if (!existing.Add(d.ClientSessionId)) continue; // deja salvată sau dublură în lot
+                db.Sessions.Add(new ActivitySession
+                {
+                    EmployeeId = emp.Id,
+                    ClientSessionId = d.ClientSessionId,
+                    ProcessName = Truncate(d.ProcessName, 128),
+                    WindowTitle = Truncate(d.WindowTitle, ActivitySession.MaxTitleLength),
+                    StartUtc = DateTime.SpecifyKind(d.StartUtc, DateTimeKind.Utc),
+                    EndUtc = DateTime.SpecifyKind(d.EndUtc, DateTimeKind.Utc),
+                    IsIdle = d.IsIdle,
+                });
+                added++;
+            }
+            await db.SaveChangesAsync();
+            return Results.Ok(new { accepted = added });
+        });
+
+        g.MapGet("/config", async (HttpContext ctx, AppDb db) =>
+        {
+            var (emp, error) = await AuthenticateAsync(ctx, db);
+            if (emp is null) return error!;
+            var s = await db.Settings.SingleAsync();
+            return Results.Ok(new AgentConfigDto(s.ScreenshotsEnabled, s.ScreenshotIntervalMinutes, s.IdleThresholdSeconds));
+        });
+
+        g.MapPost("/screenshot", async (HttpContext ctx, IFormFile file, AppDb db, IConfiguration cfg) =>
+        {
+            var (emp, error) = await AuthenticateAsync(ctx, db);
+            if (emp is null) return error!;
+            if (!(await db.Settings.SingleAsync()).ScreenshotsEnabled) return Results.StatusCode(StatusCodes.Status403Forbidden);
+            if (file.Length is 0 or > 5_000_000) return Results.BadRequest("Fișier invalid.");
+
+            var now = DateTime.UtcNow;
+            var relative = Path.Combine("screenshots", emp.Id.ToString(), $"{now:yyyyMMddHHmmssfff}.jpg");
+            var full = Path.Combine(StorageRoot(cfg), relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+            await using (var fs = File.Create(full)) await file.CopyToAsync(fs);
+
+            db.Screenshots.Add(new Screenshot { EmployeeId = emp.Id, TakenUtc = now, FilePath = relative });
+            await db.SaveChangesAsync();
+            return Results.Ok();
+        }).DisableAntiforgery();
+    }
+
+    public static string StorageRoot(IConfiguration cfg) => cfg["Storage:Root"] ?? "data";
+
+    private static async Task<(Employee?, IResult?)> AuthenticateAsync(HttpContext ctx, AppDb db)
+    {
+        var header = ctx.Request.Headers.Authorization.ToString();
+        if (!header.StartsWith("Bearer ", StringComparison.Ordinal)) return (null, Results.Unauthorized());
+        var token = header["Bearer ".Length..].Trim();
+        var emp = await db.Employees.SingleOrDefaultAsync(e => e.AgentToken == token);
+        if (emp is null) return (null, Results.Unauthorized());
+        // GDPR: fără informarea angajatului nu se colectează nimic.
+        if (!emp.IsInformed) return (null, Results.StatusCode(StatusCodes.Status403Forbidden));
+        return (emp, null);
+    }
+
+    private static string Truncate(string? s, int max)
+    {
+        s ??= "";
+        if (s.Length <= max) return s;
+        // Nu tăia o pereche surogat (emoji etc.) în două.
+        var cut = char.IsHighSurrogate(s[max - 1]) ? max - 1 : max;
+        return s[..cut];
+    }
+}
