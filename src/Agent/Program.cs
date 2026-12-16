@@ -1,16 +1,24 @@
-namespace Agent;
+namespace Monitorizare.Agent;
 
 static class Program
 {
-    /// <summary>
-    ///  The main entry point for the application.
-    /// </summary>
     [STAThread]
     static void Main()
     {
-        // To customize application configuration such as set high DPI settings or default font,
-        // see https://aka.ms/applicationconfiguration.
+        // O singură instanță per utilizator.
+        using var mutex = new Mutex(true, @"Local\Monitorizare.Agent", out var first);
+        if (!first) return;
+
         ApplicationConfiguration.Initialize();
-        Application.Run(new Form1());
-    }    
+        var settings = AgentSettings.Load(out var error);
+        if (settings is null)
+        {
+            MessageBox.Show(error, "Monitorizare", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+
+        using var app = new TrayApp(settings);
+        Application.ApplicationExit += (_, _) => app.Dispose();
+        Application.Run(app);
+    }
 }

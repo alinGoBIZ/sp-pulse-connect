@@ -1,0 +1,28 @@
+using System.Text.Json;
+
+namespace Monitorizare.Agent;
+
+/// <summary>Setări locale din <c>agent.json</c>, aflat lângă executabil.</summary>
+public sealed record AgentSettings(string ServerUrl, string Token)
+{
+    public static string DataDir { get; } =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Monitorizare");
+
+    public static AgentSettings? Load(out string error)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "agent.json");
+        error = "";
+        if (!File.Exists(path)) { error = $"Lipsește fișierul de configurare:\n{path}"; return null; }
+        try
+        {
+            var s = JsonSerializer.Deserialize<AgentSettings>(File.ReadAllText(path), new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            if (s is null || string.IsNullOrWhiteSpace(s.ServerUrl) || string.IsNullOrWhiteSpace(s.Token))
+            {
+                error = "agent.json trebuie să conțină ServerUrl și Token.";
+                return null;
+            }
+            return s with { ServerUrl = s.ServerUrl.TrimEnd('/') + "/" };
+        }
+        catch (JsonException ex) { error = $"agent.json nu este valid: {ex.Message}"; return null; }
+    }
+}
