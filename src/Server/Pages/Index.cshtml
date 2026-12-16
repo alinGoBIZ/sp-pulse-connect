@@ -6,6 +6,19 @@
     var deltaPct = Model.Kpis.ScoreDeltaVsLastWeek * 100;
 }
 
+@if (Model.Departments.Count > 0)
+{
+    <form method="get" class="mb-3">
+        <select name="dept" class="form-select" style="max-width:240px" onchange="this.form.submit()">
+            <option value="">Toate departamentele</option>
+            @foreach (var d in Model.Departments)
+            {
+                <option value="@d.Id" selected="@(Model.Dept == d.Id)">@d.Name</option>
+            }
+        </select>
+    </form>
+}
+
 <!-- Stare live -->
 <div class="card mb-3"><div class="card-body">
     <div class="section-title">Activi acum</div>

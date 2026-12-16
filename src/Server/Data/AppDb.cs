@@ -9,6 +9,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<AppCategory> Categories => Set<AppCategory>();
     public DbSet<Screenshot> Screenshots => Set<Screenshot>();
     public DbSet<Settings> Settings => Set<Settings>();
+    public DbSet<Department> Departments => Set<Department>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {

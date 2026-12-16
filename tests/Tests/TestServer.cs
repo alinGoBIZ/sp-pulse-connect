@@ -58,6 +58,13 @@ public class TestServer : WebApplicationFactory<Program>
         return c;
     }
 
+    /// <summary>POST de formular cu tokenul antiforgery preluat din <paramref name="tokenPage"/> (sau din url).</summary>
+    public async Task<HttpResponseMessage> PostFormAsync(HttpClient c, string url, Dictionary<string, string> fields, string? tokenPage = null)
+    {
+        fields["__RequestVerificationToken"] = TokenFrom(await c.GetStringAsync(tokenPage ?? url));
+        return await c.PostAsync(url, new FormUrlEncodedContent(fields));
+    }
+
     public static string TokenFrom(string html) =>
         System.Text.RegularExpressions.Regex.Match(html, "name=\"__RequestVerificationToken\" type=\"hidden\" value=\"([^\"]+)\"").Groups[1].Value;
 

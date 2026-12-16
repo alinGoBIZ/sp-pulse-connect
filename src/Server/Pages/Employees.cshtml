@@ -23,17 +23,31 @@
 </form>
 
 <table class="table align-middle">
-    <thead><tr><th>Nume</th><th>Stare</th><th class="text-end">Acțiuni</th></tr></thead>
+    <thead><tr><th>Nume</th><th>Departament</th><th>Stare</th><th class="text-end">Acțiuni</th></tr></thead>
     <tbody>
         @foreach (var e in Model.Employees)
         {
             <tr>
                 <td><a asp-page="/Employee" asp-route-id="@e.Id">@e.Name</a></td>
                 <td>
+                    <form method="post" asp-page-handler="Assign" asp-route-id="@e.Id">
+                        <select name="departmentId" class="form-select form-select-sm" style="max-width:180px" onchange="this.form.submit()">
+                            <option value="0">— fără —</option>
+                            @foreach (var d in Model.Departments)
+                            {
+                                <option value="@d.Id" selected="@(e.DepartmentId == d.Id)">@d.Name</option>
+                            }
+                        </select>
+                    </form>
+                </td>
+                <td>
                     @if (e.IsInformed)
                     {
                         <span class="badge bg-success">Informat</span>
-                        <span class="text-muted small">din @Monitorizare.Server.Reports.ReportService.ToRomania(e.InformedAtUtc!.Value).ToString("d MMM yyyy", Fmt.Ro)</span>
+                        @if (e.InformedAtUtc is DateTime informedAt)
+                        {
+                            <span class="text-muted small">din @Monitorizare.Server.Reports.ReportService.ToRomania(informedAt).ToString("d MMM yyyy", Fmt.Ro)</span>
+                        }
                     }
                     else
                     {

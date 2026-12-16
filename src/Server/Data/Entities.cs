@@ -27,6 +27,12 @@ public class ActivitySession
     public bool IsIdle { get; set; }
 }
 
+public class Department
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+}
+
 public enum Category { Neutral, Productive, Unproductive }
 
 public class AppCategory
