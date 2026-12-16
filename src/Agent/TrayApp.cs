@@ -74,7 +74,7 @@ public sealed class TrayApp : ApplicationContext
         menu.Items.Add("Despre", null, (_, _) => MessageBox.Show(
             "Agent de monitorizare a activității.\n\nÎnregistrează aplicația și fereastra activă, perioadele de inactivitate, " +
             "numele documentelor deschise (din titlul ferestrei) și conectarea/deconectarea stick-urilor USB. " +
-            "Nu citește conținutul fișierelor și nici al mesajelor.\n\nServer: " + settings.ServerUrl,
+            "Nu citește conținutul fișierelor și nici al mesajelor.\n\nVersiune: " + VersionInfo.Current + "\nServer: " + settings.ServerUrl,
             "Despre", MessageBoxButtons.OK, MessageBoxIcon.Information));
 
         _icon = new NotifyIcon

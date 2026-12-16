@@ -47,20 +47,23 @@ Rezultă `publish\Server` și `publish\Agent`.
 
 Datele (baza `monitorizare.db` și capturile) stau în folderul din `Storage:Root`. Faceți backup periodic la el.
 
-## 3. Pentru fiecare angajat
+## 3. Pentru fiecare angajat (înscriere prin cod secret)
 
-1. **Informarea.** Angajatul primește și semnează informarea privind monitorizarea (model mai jos).
-2. În panou → **Angajați** → **Adaugă**. Copiați tokenul afișat (apare o singură dată; la nevoie, „Token nou”).
-3. Pe calculatorul angajatului, din folderul `publish\Agent`, în PowerShell ca Administrator:
+Agentul se **înscrie singur** cu un cod secret și își descarcă singur ultima versiune de la server — nu trebuie să copiați `Agent.exe` pe fiecare calculator.
+
+1. **O singură dată**, în panou → **Setări** → **Înscrierea PC-urilor noi**: puneți un cod secret și salvați. (Câmp gol = înscrierea e dezactivată.)
+2. **O singură dată**, publicați o versiune de agent (vezi secțiunea 5 → **Actualizări**).
+3. **Informarea.** Angajatul primește și semnează informarea privind monitorizarea (model mai jos).
+4. Pe calculatorul angajatului, logat ca **el** (nu ca administrator), în PowerShell:
 
    ```powershell
-   .\install-agent.ps1 -ServerUrl http://<calculator-server>:5080 -Token <tokenul>
+   .\install-agent.ps1 -Server http://<calculator-server>:5080 -Secret <codul din Setări>
    ```
 
-   Scriptul verifică Smart App Control, copiază agentul în `C:\Program Files\Monitorizare` și îl pornește automat la logare.
-4. În panou, apăsați **Informat** la angajatul respectiv. Până atunci serverul refuză datele lui.
+   Scriptul se înscrie (primește un token), descarcă ultima versiune, o instalează în `%LOCALAPPDATA%\Monitorizare\app`, scrie `agent.json`, pornește agentul și îl setează să pornească la logare (`HKCU\...\Run`). Fără drepturi de administrator, fără elevare.
+5. În panou, angajatul apare automat ca **NEINFORMAT**. Apăsați **Informat** doar după ce a semnat informarea — până atunci serverul îi refuză datele.
 
-Angajatul vede iconița în bara de lângă ceas. Cu dublu-clic deschide „Ce se colectează despre mine”.
+Angajatul vede iconița în bara de lângă ceas. Cu dublu-clic deschide „Ce se colectează despre mine”; fereastra arată și versiunea agentului.
 
 ## 4. Semnarea agentului
 
@@ -80,7 +83,39 @@ Cu un certificat instalat în Windows:
 
 Dacă calculatoarele sunt administrate prin Intune sau domeniu, IT-ul poate permite agentul și printr-o regulă.
 
-## 5. Ce colectează și ce nu
+## 5. Actualizări și rotația cheilor
+
+### Publicarea unei versiuni noi
+
+1. Măriți versiunea și construiți pachetul semnat (cheia privată stă offline — vezi mai jos):
+
+   ```powershell
+   .\scripts\publish.ps1 -Version 1.1.0 -SignKey <cale\agent-signing.key>
+   ```
+
+   Rezultă `publish\agent-1.1.0.zip` + `publish\agent-1.1.0.manifest.json`.
+2. În panou → **Actualizări** → încărcați cele două fișiere (`.zip` și `.json`). Serverul verifică hash-ul și semnătura și refuză o versiune care nu e mai nouă decât „latest”.
+3. Agenții observă noua versiune la următorul ciclu (max. 10 minute), o descarcă, verifică semnătura + hash-ul cu cheia publică înglobată, și o aplică printr-un `Updater.exe` separat. Dacă noul agent nu pornește în 30 s, updaterul **revine automat** la versiunea anterioară. `agent.json` și coada locală din `%LOCALAPPDATA%` supraviețuiesc actualizării.
+
+Versiunile sunt **semver** (`MAJOR.MINOR.PATCH`); nu se poate publica sau aplica o versiune ≤ cea curentă.
+
+### Rotația codului de înscriere
+
+Schimbați codul în **Setări** → **Înscrierea PC-urilor noi** oricând. Codul vechi devine imediat invalid; instalările deja făcute nu sunt afectate (folosesc tokenul lor). Goliți câmpul ca să dezactivați complet înscrierea.
+
+### Rotația cheii de semnare
+
+Cheia publică e înglobată în agent **și** în server. Ca s-o schimbați:
+
+1. Generați o pereche nouă: `dotnet run --project src/SignTool -- genkey keys` (suprascrie `keys/agent-signing.pub` + `keys/agent-signing.key`).
+2. Reconstruiți și redistribuiți agentul **o singură dată** cu cheia publică nouă (instalare manuală, ca la prima dată) — altfel agenții vechi vor respinge pachetele semnate cu cheia nouă.
+3. De aici înainte, semnați pachetele cu noua cheie privată.
+
+### Cheia privată stă offline
+
+`keys/agent-signing.key` **nu** se comite (e în `.gitignore`) și **nu** ajunge niciodată pe server. Păstrați-o pe un suport offline (ex. stick criptat). Dacă e pierdută, nu mai puteți publica actualizări până nu rotiți cheia (pașii de mai sus). Dacă e compromisă, rotiți-o imediat. Serverul are doar cheia **publică**, deci nici măcar un server spart nu poate semna un pachet fals.
+
+## 6. Ce colectează și ce nu
 
 | Colectează | Nu colectează |
 |---|---|
@@ -90,7 +125,7 @@ Dacă calculatoarele sunt administrate prin Intune sau domeniu, IT-ul poate perm
 
 Datele mai vechi de 90 de zile se șterg automat.
 
-## 6. Model de informare a angajaților
+## 7. Model de informare a angajaților
 
 > **De verificat cu un jurist înainte de folosire.** Legea 190/2018 (art. 5) și GDPR cer, printre altele: un interes
 > legitim care prevalează, informarea prealabilă completă, consultarea sindicatului/reprezentanților salariaților,
