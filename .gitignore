@@ -489,3 +489,6 @@ data-dev/
 src/Server/data/
 src/Server/data-dev/
 publish/
+
+# Cheia privata de semnare (ramane pe masina de build)
+keys/agent-signing.key
