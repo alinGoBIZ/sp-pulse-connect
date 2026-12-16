@@ -1,5 +1,6 @@
 using Monitorizare.Server.Data;
 using Monitorizare.Server.Reports;
+using Server.Pages;
 
 namespace Monitorizare.Tests;
 
@@ -97,6 +98,21 @@ public class WorkScheduleTests
         var sum = (await new ReportService(db).GetRangeAsync(e.Id, day, day)).Single();
 
         Assert.Equal(TimeSpan.FromMinutes(30), sum.Active);
+    }
+
+    [Fact]
+    public async Task Settings_EmptyWorkDays_KeepsExistingDays()
+    {
+        var (db, conn) = TestDb.Create();
+        using var _ = conn;
+        db.WorkSchedules.Add(new WorkSchedule { StartLocal = new(8, 0), EndLocal = new(18, 0), WorkDays = "12345" });
+        db.SaveChanges();
+
+        var page = new SettingsModel(db) { WorkStart = "08:00", WorkEnd = "18:00", WorkDaysSel = [] };
+        await page.OnPostAsync();
+
+        // Fără gardă, WorkDays ar deveni "" și nu s-ar mai număra nimic.
+        Assert.Equal("12345", db.WorkSchedules.Single().WorkDays);
     }
 
     [Fact]

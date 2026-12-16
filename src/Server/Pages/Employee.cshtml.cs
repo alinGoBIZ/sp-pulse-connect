@@ -21,6 +21,7 @@ public class EmployeeModel(AppDb db, ReportService reports, IConfiguration cfg) 
     public IReadOnlyList<UsbEvent> UsbEvents { get; private set; } = [];
     public IReadOnlyList<OpenFile> OpenFiles { get; private set; } = [];
     public IReadOnlyList<Keystroke> Keystrokes { get; private set; } = [];
+    public WorkSchedule Schedule { get; private set; } = new();
 
     /// <summary>Fereastra barei zilei (ora RO).</summary>
     public const int BarStartHour = 7;
@@ -40,6 +41,7 @@ public class EmployeeModel(AppDb db, ReportService reports, IConfiguration cfg) 
                 s.IsIdle ? Category.Neutral : classifier.Classify(s.ProcessName, s.WindowTitle)))
             .ToList();
 
+        Schedule = await db.WorkSchedules.OrderBy(x => x.Id).FirstOrDefaultAsync() ?? new WorkSchedule();
         Timeline = await reports.GetDayTimelineAsync(id, Day);
         Heatmap = await reports.GetHourHeatmapAsync(id, Day.AddDays(-27), Day);
 

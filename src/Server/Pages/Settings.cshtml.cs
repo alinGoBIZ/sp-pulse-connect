@@ -46,11 +46,18 @@ public class SettingsModel(AppDb db) : PageModel
         if (w is null) { w = new WorkSchedule(); db.WorkSchedules.Add(w); }
         w.StartLocal = TimeOnly.TryParse(WorkStart, out var st) ? st : new(0, 0);
         w.EndLocal = TimeOnly.TryParse(WorkEnd, out var en) ? en : new(0, 0);
-        var days = WorkDaysSel.Where(d => d is >= 0 and <= 6).Distinct().OrderBy(d => d);
-        w.WorkDays = string.Concat(days.Select(d => (char)('0' + d)));
+        var days = WorkDaysSel.Where(d => d is >= 0 and <= 6).Distinct().OrderBy(d => d).ToList();
+        // Fără nicio zi lucrătoare nu s-ar mai număra nimic în panou: păstrăm zilele existente și avertizăm.
+        var noDays = days.Count == 0;
+        if (!noDays)
+            w.WorkDays = string.Concat(days.Select(d => (char)('0' + d)));
+        else if (string.IsNullOrEmpty(w.WorkDays))
+            w.WorkDays = "12345"; // schemă nouă fără zile → Luni–Vineri implicit
 
         await db.SaveChangesAsync();
-        Saved = "Setările au fost salvate. Agenții le preiau în cel mult 10 minute.";
+        Saved = noDays
+            ? "Setările au fost salvate, dar nu a fost bifată nicio zi lucrătoare — am păstrat zilele dinainte."
+            : "Setările au fost salvate. Agenții le preiau în cel mult 10 minute.";
         return RedirectToPage();
     }
 }

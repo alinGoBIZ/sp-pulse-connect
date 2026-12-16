@@ -24,14 +24,17 @@ public class DashboardService(AppDb db, ReportService reports)
     public async Task<IReadOnlyList<LiveStatus>> GetLiveAsync(DateTime nowUtc, int? departmentId = null)
     {
         var emps = await Employees(departmentId).ToListAsync();
-        var result = new List<LiveStatus>();
-        foreach (var e in emps)
-        {
-            var lastIdle = await db.Sessions.Where(s => s.EmployeeId == e.Id)
-                .OrderByDescending(s => s.EndUtc).Select(s => (bool?)s.IsIdle).FirstOrDefaultAsync() ?? false;
-            result.Add(new LiveStatus(e.Id, e.Name, LiveFrom(e.LastSeenUtc, lastIdle, nowUtc), e.LastSeenUtc));
-        }
-        return result;
+        var ids = emps.Select(e => e.Id).ToList();
+        // O singură interogare pentru starea idle a ultimei sesiuni a fiecărui angajat (fără N+1).
+        var lastIdle = (await db.Sessions
+                .Where(s => ids.Contains(s.EmployeeId))
+                .GroupBy(s => s.EmployeeId)
+                .Select(g => new { Emp = g.Key, IsIdle = g.OrderByDescending(s => s.EndUtc).First().IsIdle })
+                .ToListAsync())
+            .ToDictionary(x => x.Emp, x => x.IsIdle);
+        return emps
+            .Select(e => new LiveStatus(e.Id, e.Name, LiveFrom(e.LastSeenUtc, lastIdle.GetValueOrDefault(e.Id), nowUtc), e.LastSeenUtc))
+            .ToList();
     }
 
     public async Task<DashboardKpis> GetKpisAsync(DateTime nowUtc, int? departmentId = null)

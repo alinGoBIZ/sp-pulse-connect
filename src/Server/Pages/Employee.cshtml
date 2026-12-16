@@ -30,9 +30,32 @@
     var winMin = (winEnd - winStart).TotalMinutes;
     string Cls(TimelineSegment s) => s.IsIdle ? "idle" : s.Category == Category.Productive ? "productive" : s.Category == Category.Unproductive ? "unproductive" : "neutral";
     var inv = System.Globalization.CultureInfo.InvariantCulture; // CSS cere punct zecimal, nu virgulă
+
+    // Ferestrele programului de lucru (ore RO) pentru ziua afișată, intersectate cu fereastra barei.
+    var sched = Model.Schedule;
+    var bands = new List<(double From, double To)>();
+    if (sched.IsWorkDay(Model.Day.DayOfWeek))
+    {
+        var raw = new List<(double From, double To)>();
+        double s0 = sched.StartLocal.ToTimeSpan().TotalHours, e0 = sched.EndLocal.ToTimeSpan().TotalHours;
+        if (sched.CountsWholeDay) { raw.Add((0, 24)); }
+        else if (sched.IsOvernight) { raw.Add((0, e0)); raw.Add((s0, 24)); }
+        else { raw.Add((s0, e0)); }
+        foreach (var (f, t) in raw)
+        {
+            var a = Math.Max(f, EmployeeModel.BarStartHour);
+            var b = Math.Min(t, EmployeeModel.BarEndHour);
+            if (b > a) { bands.Add(((a - EmployeeModel.BarStartHour) / (EmployeeModel.BarEndHour - EmployeeModel.BarStartHour) * 100, (b - a) / (EmployeeModel.BarEndHour - EmployeeModel.BarStartHour) * 100)); }
+        }
+    }
 }
 <h2 class="h5">Bara zilei <small class="text-muted fs-6 fw-normal">(@(EmployeeModel.BarStartHour):00–@(EmployeeModel.BarEndHour):00)</small></h2>
 <div class="daybar mb-2" style="position:relative;display:block;height:30px">
+    @foreach (var band in bands)
+    {
+        <div style="position:absolute;left:@band.From.ToString("0.##", inv)%;width:@band.To.ToString("0.##", inv)%;top:0;bottom:0;background:rgba(13,110,253,.08);border-left:1px solid rgba(13,110,253,.25);border-right:1px solid rgba(13,110,253,.25)"
+             title="Program de lucru"></div>
+    }
     @foreach (var s in Model.Timeline)
     {
         var a = s.StartRo < winStart ? winStart : s.StartRo;
@@ -44,9 +67,10 @@
              title="@a.ToString("HH:mm")–@b.ToString("HH:mm") · @(s.IsIdle ? "inactiv" : s.App)"></div>
     }
 </div>
-<div class="d-flex justify-content-between text-muted small mb-4">
+<div class="d-flex justify-content-between text-muted small mb-1">
     @for (var h = EmployeeModel.BarStartHour; h <= EmployeeModel.BarEndHour; h += 2) { <span>@h:00</span> }
 </div>
+<p class="text-muted small mb-4">Zona albastră marchează programul de lucru; activitatea din afara ei apare, dar nu intră în cifrele de mai sus.</p>
 
 @if (Model.Heatmap.Count > 0)
 {
