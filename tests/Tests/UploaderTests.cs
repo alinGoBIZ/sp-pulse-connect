@@ -37,12 +37,18 @@ public class UploaderTests : IDisposable
     }
 
     [Fact]
-    public void Queue_CorruptFile_StartsEmpty_AndKeepsBackup()
+    public void Queue_CorruptFile_StartsEmpty_AndDeletesPersonalData()
     {
         File.WriteAllText(QueueFile, "{ nu e json");
         var q = new OfflineQueue(QueueFile);
         Assert.Empty(q.Peek(10));
-        Assert.Single(Directory.GetFiles(_dir, "queue.json.corrupt-*"));
+        Assert.False(File.Exists(QueueFile));
+        Assert.Empty(Directory.GetFiles(_dir, "queue.json.corrupt-*"));
+
+        // Coada rămâne funcțională pentru datele noi, fără copia veche coruptă.
+        var entry = Dto();
+        q.Enqueue(new[] { entry });
+        Assert.Equal(entry, Assert.Single(new OfflineQueue(QueueFile).Peek(10)));
     }
 
     [Fact]
