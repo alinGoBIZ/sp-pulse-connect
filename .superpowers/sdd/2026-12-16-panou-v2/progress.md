@@ -11,3 +11,10 @@ Task 7: complete (21ad9f6, tests: dotnet test -> 73 passed (log: task-7-tests.lo
 Task 8: complete (56bcfdd, tests: dotnet test -> 80 passed (log: task-8-tests.log))
 Task 9: tests -> 80 passed; demo parcurs in browser (panou, pagina angajat: bara zilei/harta/USB/fisiere/taste, departamente, program, alerte); publish.ps1 -> exit 0 (Server.exe + Agent.exe, log: publish.log).
 Task 9: recenzie intreaga ramura (fb3b42e..HEAD) trimisa la un recenzor proaspat (model capabil).
+Final review: fresh reviewer (opus). Critical #1 (Settings.KeystrokesEnabled NULL pe upgrade) + Important #2 (tura de noapte) reparate RED->GREEN, suita 83/83 (log: task-9-fixpass-tests.log).
+Final: fixed SchemaEnsurer NULL column — SchemaEnsurer_AddsNonNullableColumn_WithDefault RED->GREEN, suita 83/83.
+Final: fixed overnight schedule — OvernightShift_CountsAcrossMidnight + ClampsMorningEdge RED->GREEN, suita 83/83.
+Final: minor (deferred): N+1 in GetLiveAsync/GetLeaderboard/GetTeamTrend + AlertService pe fiecare pagina (OK la scara mica).
+Final: minor (deferred): bara zilei + harta pe ore nu aplica programul (doar agregatele il aplica) — inconsecventa vizuala.
+Final: minor (deferred): zile lucratoare toate debifate -> nu se numara nimic, fara avertisment (Settings).
+Final: minor (deferred): using Server.Pages nefolosit in AlertEvaluator.cs si AlertService.cs.
