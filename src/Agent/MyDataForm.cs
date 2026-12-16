@@ -9,7 +9,7 @@ public sealed class MyDataForm : Form
         IReadOnlyList<KeystrokeDto>? keystrokes = null, bool keystrokesEnabled = false)
     {
         keystrokes ??= [];
-        Text = "Ce se colectează despre mine";
+        Text = $"Ce se colectează despre mine — versiune {Monitorizare.Agent.Update.VersionInfo.Current}";
         Width = 900;
         Height = 600;
         StartPosition = FormStartPosition.CenterScreen;

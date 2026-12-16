@@ -1,4 +1,6 @@
+using System.Net.Http.Headers;
 using Monitorizare.Agent.Tracking;
+using Monitorizare.Agent.Update;
 using Monitorizare.Agent.Upload;
 
 namespace Monitorizare.Agent;
@@ -44,10 +46,18 @@ public sealed class TrayApp : ApplicationContext
     private bool _screenshotsEnabled;
     private int _screenshotMinutes = 10;
     private bool _busy;
+    private readonly UpdateClient _update;
+    private readonly string _installDir = AppContext.BaseDirectory;
+    private readonly string _markerPath = Path.Combine(AgentSettings.DataDir, "started.ok");
+    private bool _updating;
 
     public TrayApp(AgentSettings settings)
     {
         Directory.CreateDirectory(AgentSettings.DataDir);
+        var updateHttp = new HttpClient { BaseAddress = new Uri(settings.ServerUrl), Timeout = TimeSpan.FromMinutes(5) };
+        updateHttp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", settings.Token);
+        updateHttp.DefaultRequestHeaders.Add("X-Agent-Version", VersionInfo.Current);
+        _update = new UpdateClient(updateHttp);
         _queue = new OfflineQueue(Path.Combine(AgentSettings.DataDir, "queue.json"));
         _history = new LocalHistory(AgentSettings.DataDir);
         _probe = new Win32Probe();
@@ -62,7 +72,7 @@ public sealed class TrayApp : ApplicationContext
         menu.Items.Add("Despre", null, (_, _) => MessageBox.Show(
             "Agent de monitorizare a activității.\n\nÎnregistrează aplicația și fereastra activă, perioadele de inactivitate, " +
             "numele documentelor deschise (din titlul ferestrei) și conectarea/deconectarea stick-urilor USB. " +
-            "Nu citește conținutul fișierelor și nici al mesajelor.\n\nServer: " + settings.ServerUrl,
+            "Nu citește conținutul fișierelor și nici al mesajelor.\n\nVersiune: " + VersionInfo.Current + "\nServer: " + settings.ServerUrl,
             "Despre", MessageBoxButtons.OK, MessageBoxIcon.Information));
 
         _icon = new NotifyIcon
@@ -93,6 +103,11 @@ public sealed class TrayApp : ApplicationContext
 
         _icon.ShowBalloonTip(5000, "Monitorizare activă",
             "Se înregistrează aplicația activă și perioadele de inactivitate. Dublu-clic pe iconiță pentru detalii.", ToolTipIcon.Info);
+
+        // Abia acum — după ce iconița, temporizatoarele și prima configurare au pornit cu succes — scriem
+        // markerul de pornire reușită. Dacă inițializarea de mai sus ar fi aruncat, markerul NU există și
+        // updaterul revine la versiunea anterioară (rollback la inițializare parțială, nu doar la „nu pornește").
+        try { File.WriteAllText(_markerPath, VersionInfo.Current); } catch { /* best-effort */ }
     }
 
     private async Task FlushAsync()
@@ -134,6 +149,62 @@ public sealed class TrayApp : ApplicationContext
         _keystrokesEnabled = cfg.KeystrokesEnabled;
         if (_keystrokesEnabled && !_keyHookStarted) { _keyHook.Start(); _keyHookStarted = true; }
         else if (!_keystrokesEnabled && _keyHookStarted) { _keyHook.Dispose(); _keyHookStarted = false; _keyBuffer.Drain(); _keysPending.Clear(); }
+
+        await CheckForUpdateAsync();
+    }
+
+    /// <summary>Dacă serverul oferă o versiune mai nouă și validă: o pregătește, lansează Updater.exe și iese.</summary>
+    private async Task CheckForUpdateAsync()
+    {
+        if (_updating) return;
+        try
+        {
+            var m = await _update.GetManifestAsync();
+            if (m is null || !VersionInfo.IsNewer(m.Version, VersionInfo.Current)) return;
+
+            var zip = await _update.DownloadAsync(m.Version);
+            if (zip is null) return;
+
+            using (var pub = AgentKeys.PublicKey())
+                if (!new UpdateInstaller().TryVerify(zip, m, pub)) return; // pachet nevalid → ignoră
+
+            var updaterSrc = Path.Combine(_installDir, "Updater.exe");
+            if (!File.Exists(updaterSrc)) return; // build fără updater (ex. dezvoltare)
+
+            _updating = true;
+
+            // Extrage noul pachet în staging.
+            var staging = Path.Combine(AgentSettings.DataDir, "staging", m.Version);
+            if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
+            Directory.CreateDirectory(staging);
+            var zipPath = Path.Combine(AgentSettings.DataDir, $"agent-{m.Version}.zip");
+            await File.WriteAllBytesAsync(zipPath, zip);
+            System.IO.Compression.ZipFile.ExtractToDirectory(zipPath, staging, overwriteFiles: true);
+            File.Delete(zipPath);
+
+            // Copiază Updater.exe într-un loc temporar (ca să nu fie blocat când copiază peste folderul curent).
+            var upTmp = Path.Combine(Path.GetTempPath(), "mon-updater");
+            Directory.CreateDirectory(upTmp);
+            var upExe = Path.Combine(upTmp, "Updater.exe");
+            File.Copy(updaterSrc, upExe, overwrite: true);
+
+            var psi = new System.Diagnostics.ProcessStartInfo(upExe) { UseShellExecute = true };
+            psi.ArgumentList.Add("--current"); psi.ArgumentList.Add(_installDir);
+            psi.ArgumentList.Add("--staging"); psi.ArgumentList.Add(staging);
+            psi.ArgumentList.Add("--backup"); psi.ArgumentList.Add(Path.Combine(AgentSettings.DataDir, "backup"));
+            psi.ArgumentList.Add("--exe"); psi.ArgumentList.Add(Path.Combine(_installDir, "Agent.exe"));
+            psi.ArgumentList.Add("--marker"); psi.ArgumentList.Add(_markerPath);
+            psi.ArgumentList.Add("--wait-pid"); psi.ArgumentList.Add(Environment.ProcessId.ToString());
+            System.Diagnostics.Process.Start(psi);
+
+            // Ieși ca updaterul să poată înlocui fișierele.
+            _icon.Visible = false;
+            Application.Exit();
+        }
+        catch (Exception)
+        {
+            _updating = false; // reîncearcă la ciclul următor
+        }
     }
 
     private async Task TakeScreenshotAsync()

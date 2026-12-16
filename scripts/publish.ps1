@@ -13,7 +13,9 @@
 #>
 param(
     [string]$Output = (Join-Path $PSScriptRoot '..\publish'),
-    [string]$CertThumbprint
+    [string]$CertThumbprint,
+    [string]$Version = '1.0.0',
+    [string]$SignKey = (Join-Path $PSScriptRoot '..\keys\agent-signing.key')
 )
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
@@ -24,12 +26,36 @@ dotnet publish "$root\src\Server" -c Release -r win-x64 --self-contained true -o
 if ($LASTEXITCODE -ne 0) { throw "Publicarea serverului a eșuat." }
 Remove-Item "$Output\Server\appsettings.Development.json" -ErrorAction SilentlyContinue
 
-Write-Host "Publicare agent..." -ForegroundColor Cyan
+Write-Host "Publicare agent (versiune $Version)..." -ForegroundColor Cyan
 dotnet publish "$root\src\Agent" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true `
-    -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o "$Output\Agent" --nologo -v q
+    -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none `
+    -p:Version=$Version -p:InformationalVersion=$Version -o "$Output\Agent" --nologo -v q
 if ($LASTEXITCODE -ne 0) { throw "Publicarea agentului a eșuat." }
+
+Write-Host "Publicare Updater..." -ForegroundColor Cyan
+dotnet publish "$root\src\Updater" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true `
+    -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o "$Output\Agent" --nologo -v q
+if ($LASTEXITCODE -ne 0) { throw "Publicarea Updater-ului a eșuat." }
+
 Copy-Item "$root\src\Agent\agent.example.json" "$Output\Agent\agent.json" -Force
 Copy-Item "$root\scripts\install-agent.ps1", "$root\scripts\check-sac.ps1" "$Output\Agent\" -Force
+
+# Pachetul de actualizare: doar executabilele (agent.json și coada din %LOCALAPPDATA% rămân la update).
+Write-Host "Împachetare pachet de actualizare semnat..." -ForegroundColor Cyan
+$pkgDir = Join-Path $env:TEMP "monitorizare-build\pkg-$Version"
+if (Test-Path $pkgDir) { Remove-Item $pkgDir -Recurse -Force }
+New-Item -ItemType Directory -Force $pkgDir | Out-Null
+Copy-Item "$Output\Agent\Agent.exe", "$Output\Agent\Updater.exe" $pkgDir -Force
+
+$zip = Join-Path $Output "agent-$Version.zip"
+$manifest = Join-Path $Output "agent-$Version.manifest.json"
+if (Test-Path $zip) { Remove-Item $zip -Force }
+Compress-Archive -Path (Join-Path $pkgDir '*') -DestinationPath $zip
+
+if (-not (Test-Path $SignKey)) { throw "Nu găsesc cheia privată de semnare: $SignKey. Generați-o cu 'dotnet run --project src/SignTool -- genkey keys'." }
+dotnet run --project "$root\src\SignTool" -c Release -- sign $zip $SignKey $Version $manifest
+if ($LASTEXITCODE -ne 0) { throw "Semnarea pachetului a eșuat." }
+Write-Host "Pachet: $zip + manifest: $manifest" -ForegroundColor Green
 
 if ($CertThumbprint) {
     $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |

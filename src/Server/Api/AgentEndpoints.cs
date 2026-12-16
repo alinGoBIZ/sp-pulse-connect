@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Monitorizare.Server.Data;
+using Monitorizare.Server.Updates;
 using Monitorizare.Shared;
 
 namespace Monitorizare.Server.Api;
@@ -132,6 +133,39 @@ public static class AgentEndpoints
             return Results.Ok(new AgentConfigDto(s.ScreenshotsEnabled, s.ScreenshotIntervalMinutes, s.IdleThresholdSeconds, s.KeystrokesEnabled));
         });
 
+        g.MapPost("/enroll", async (EnrollRequestDto req, AppDb db, ILoggerFactory lf) =>
+        {
+            var secret = (await db.Settings.SingleAsync()).EnrollmentSecret;
+            if (string.IsNullOrEmpty(secret) || !FixedEquals(secret, req.Secret))
+                return Results.StatusCode(StatusCodes.Status403Forbidden);
+
+            var name = string.IsNullOrWhiteSpace(req.MachineName) ? "PC nou" : Truncate(req.MachineName, 128);
+            var emp = new Employee { Name = name, IsInformed = false, AgentToken = Guid.NewGuid().ToString("N") };
+            db.Employees.Add(emp);
+            await db.SaveChangesAsync();
+            lf.CreateLogger("Enroll").LogInformation("Înscriere agent nou: {Name} (neinformat)", name);
+            return Results.Ok(new EnrollResponseDto(emp.AgentToken));
+        });
+
+        g.MapGet("/update/manifest", async (HttpContext ctx, AppDb db, UpdateService updates) =>
+        {
+            var (emp, error) = await AuthenticateAsync(ctx, db, requireInformed: false);
+            if (emp is null) return error!;
+            var latest = await updates.LatestAsync();
+            return latest is null
+                ? Results.NoContent()
+                : Results.Ok(new UpdateManifestDto(latest.Version, latest.Sha256, latest.SignatureB64));
+        });
+
+        g.MapGet("/update/package", async (HttpContext ctx, AppDb db, string version) =>
+        {
+            var (emp, error) = await AuthenticateAsync(ctx, db, requireInformed: false);
+            if (emp is null) return error!;
+            var pkg = await db.AgentPackages.FirstOrDefaultAsync(p => p.Version == version);
+            if (pkg is null || !File.Exists(pkg.FilePath)) return Results.NotFound();
+            return Results.File(pkg.FilePath, "application/zip", $"agent-{version}.zip");
+        });
+
         g.MapPost("/screenshot", async (HttpContext ctx, IFormFile file, AppDb db, IConfiguration cfg) =>
         {
             var (emp, error) = await AuthenticateAsync(ctx, db);
@@ -153,15 +187,28 @@ public static class AgentEndpoints
 
     public static string StorageRoot(IConfiguration cfg) => cfg["Storage:Root"] ?? "data";
 
-    private static async Task<(Employee?, IResult?)> AuthenticateAsync(HttpContext ctx, AppDb db)
+    /// <summary>Comparație în timp constant a două secrete (evită scurgeri prin timing).</summary>
+    private static bool FixedEquals(string a, string b)
+    {
+        var ba = System.Text.Encoding.UTF8.GetBytes(a);
+        var bb = System.Text.Encoding.UTF8.GetBytes(b);
+        return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(ba, bb);
+    }
+
+    private static async Task<(Employee?, IResult?)> AuthenticateAsync(HttpContext ctx, AppDb db, bool requireInformed = true)
     {
         var header = ctx.Request.Headers.Authorization.ToString();
         if (!header.StartsWith("Bearer ", StringComparison.Ordinal)) return (null, Results.Unauthorized());
         var token = header["Bearer ".Length..].Trim();
         var emp = await db.Employees.SingleOrDefaultAsync(e => e.AgentToken == token);
         if (emp is null) return (null, Results.Unauthorized());
-        // GDPR: fără informarea angajatului nu se colectează nimic.
-        if (!emp.IsInformed) return (null, Results.StatusCode(StatusCodes.Status403Forbidden));
+        // GDPR: fără informarea angajatului nu se colectează nimic. Descărcarea unui pachet de
+        // actualizare (semnat) nu expune date, deci endpointurile de update trec requireInformed:false,
+        // ca install-agent.ps1 să poată instala pe un PC nou înainte de marcarea „Informat".
+        if (requireInformed && !emp.IsInformed) return (null, Results.StatusCode(StatusCodes.Status403Forbidden));
+        // Agentul își raportează versiunea; se persistă la următorul SaveChanges al endpointului.
+        var ver = ctx.Request.Headers["X-Agent-Version"].ToString();
+        if (!string.IsNullOrWhiteSpace(ver)) emp.AgentVersion = Truncate(ver, 32);
         return (emp, null);
     }
 

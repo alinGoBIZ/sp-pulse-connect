@@ -19,6 +19,8 @@ public sealed class Uploader
         _http = http;
         _queue = queue;
         _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        // Agentul își raportează versiunea la fiecare cerere (serverul o afișează în panou).
+        _http.DefaultRequestHeaders.Add("X-Agent-Version", Monitorizare.Agent.Update.VersionInfo.Current);
     }
 
     /// <summary>Apelat după fiecare lot trimis cu succes (pentru istoricul local „Ce se colectează”).</summary>

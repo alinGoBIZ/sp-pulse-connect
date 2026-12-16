@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,6 +28,11 @@ public class TestServer : WebApplicationFactory<Program>
         {
             services.RemoveAll<DbContextOptions<AppDb>>();
             services.AddDbContext<AppDb>(o => o.UseSqlite(_conn));
+            // UpdateService cu cheia publică de test, ca pagina de upload să accepte pachetele semnate în teste.
+            services.AddScoped<Monitorizare.Server.Updates.UpdateService>(sp => new Monitorizare.Server.Updates.UpdateService(
+                sp.GetRequiredService<AppDb>(),
+                sp.GetRequiredService<IConfiguration>(),
+                () => Monitorizare.Shared.PackageSigning.LoadPublicKeyPem(TestPackages.PublicPem)));
         });
     }
 

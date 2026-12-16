@@ -11,6 +11,7 @@ public class SettingsModel(AppDb db) : PageModel
     [BindProperty] public int ScreenshotIntervalMinutes { get; set; }
     [BindProperty] public int IdleThresholdMinutes { get; set; }
     [BindProperty] public bool KeystrokesEnabled { get; set; }
+    [BindProperty] public string EnrollmentSecret { get; set; } = "";
     [BindProperty] public string WorkStart { get; set; } = "08:00";
     [BindProperty] public string WorkEnd { get; set; } = "18:00";
     [BindProperty] public List<int> WorkDaysSel { get; set; } = [];
@@ -27,6 +28,7 @@ public class SettingsModel(AppDb db) : PageModel
         ScreenshotIntervalMinutes = s.ScreenshotIntervalMinutes;
         IdleThresholdMinutes = s.IdleThresholdSeconds / 60;
         KeystrokesEnabled = s.KeystrokesEnabled;
+        EnrollmentSecret = s.EnrollmentSecret;
 
         var w = await db.WorkSchedules.OrderBy(x => x.Id).FirstOrDefaultAsync() ?? new WorkSchedule { StartLocal = new(8, 0), EndLocal = new(18, 0), WorkDays = "12345" };
         WorkStart = w.StartLocal.ToString("HH:mm");
@@ -41,6 +43,7 @@ public class SettingsModel(AppDb db) : PageModel
         s.ScreenshotIntervalMinutes = Math.Clamp(ScreenshotIntervalMinutes, 1, 240);
         s.IdleThresholdSeconds = Math.Clamp(IdleThresholdMinutes, 1, 60) * 60;
         s.KeystrokesEnabled = KeystrokesEnabled;
+        s.EnrollmentSecret = (EnrollmentSecret ?? "").Trim();
 
         var w = await db.WorkSchedules.OrderBy(x => x.Id).FirstOrDefaultAsync();
         if (w is null) { w = new WorkSchedule(); db.WorkSchedules.Add(w); }

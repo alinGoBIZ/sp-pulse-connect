@@ -11,6 +11,8 @@ public class Employee
     /// <summary>Ultima dată când serverul a primit date de la agentul acestui angajat (pentru starea live).</summary>
     public DateTime? LastSeenUtc { get; set; }
     public int? DepartmentId { get; set; }
+    /// <summary>Versiunea agentului raportată la ultima cerere (antetul X-Agent-Version).</summary>
+    public string? AgentVersion { get; set; }
 }
 
 public class ActivitySession
@@ -110,4 +112,17 @@ public class Settings
     public int IdleThresholdSeconds { get; set; } = 300;
     /// <summary>Înregistrarea tastelor. Oprită implicit; necesită aprobare juridică (vezi INSTALARE.md).</summary>
     public bool KeystrokesEnabled { get; set; } = false;
+    /// <summary>Cod secret pentru înscrierea PC-urilor noi; gol = înscriere dezactivată. Rotabil.</summary>
+    public string EnrollmentSecret { get; set; } = "";
+}
+
+/// <summary>O versiune publicată a agentului (pachet semnat), folosită pentru auto-actualizare.</summary>
+public class AgentPackage
+{
+    public int Id { get; set; }
+    public string Version { get; set; } = "";
+    public string Sha256 { get; set; } = "";
+    public string SignatureB64 { get; set; } = "";
+    public string FilePath { get; set; } = "";
+    public DateTime UploadedUtc { get; set; }
 }

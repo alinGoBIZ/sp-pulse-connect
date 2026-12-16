@@ -27,6 +27,7 @@
     <ProjectReference Include="..\..\src\Agent\Agent.csproj" />
     <ProjectReference Include="..\..\src\Shared\Shared.csproj" />
     <ProjectReference Include="..\..\src\Server\Server.csproj" />
+    <ProjectReference Include="..\..\src\Updater\Updater.csproj" />
   </ItemGroup>
 
 </Project>
