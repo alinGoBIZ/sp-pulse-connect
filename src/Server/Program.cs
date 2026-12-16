@@ -5,6 +5,13 @@ using Monitorizare.Server.Data;
 using Monitorizare.Server.Jobs;
 using Monitorizare.Server.Reports;
 
+// Utilitar: `Server hash-password <parolă>` afișează hash-ul pentru Admin:PasswordHash.
+if (args is ["hash-password", var plain])
+{
+    Console.WriteLine(Monitorizare.Server.Auth.AdminAuth.HashPassword(plain));
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 var storageRoot = AgentEndpoints.StorageRoot(builder.Configuration);
@@ -33,7 +40,11 @@ builder.Services.AddRazorPages(o =>
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
-    scope.ServiceProvider.GetRequiredService<AppDb>().Database.EnsureCreated();
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+    db.Database.EnsureCreated();
+    if (app.Environment.IsDevelopment() && args.Contains("--seed-demo")) DemoData.Seed(db);
+}
 
 if (!app.Environment.IsDevelopment() && !app.Environment.IsEnvironment("Testing"))
 {

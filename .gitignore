@@ -482,3 +482,9 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Date locale
+data/
+data-dev/
+src/Server/data/
+src/Server/data-dev/

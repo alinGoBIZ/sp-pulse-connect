@@ -1,0 +1,83 @@
+@page
+@model EmployeeModel
+@{ ViewData["Title"] = Model.Employee.Name; var dayStr = Model.Day.ToString("yyyy-MM-dd"); }
+
+<div class="d-flex align-items-center justify-content-between mb-3">
+    <h1 class="h4 m-0">@Model.Employee.Name — @Model.Day.ToString("dddd, d MMMM yyyy", Fmt.Ro)</h1>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary btn-sm" href="?id=@Model.Employee.Id&day=@Model.Day.AddDays(-1).ToString("yyyy-MM-dd")">‹</a>
+        <a class="btn btn-outline-secondary btn-sm" href="?id=@Model.Employee.Id&day=@Model.Day.AddDays(1).ToString("yyyy-MM-dd")">›</a>
+        <a class="btn btn-outline-primary btn-sm" asp-page="/Export" asp-route-employeeId="@Model.Employee.Id"
+           asp-route-from="@Model.Day.AddDays(-6).ToString("yyyy-MM-dd")" asp-route-to="@dayStr">Export ultimele 7 zile (CSV)</a>
+    </div>
+</div>
+
+@if (!Model.Employee.IsInformed)
+{
+    <div class="alert alert-warning">Angajatul nu este marcat ca informat. Agentul lui nu trimite date.</div>
+}
+
+<div class="row g-3 mb-4">
+    <div class="col"><div class="card"><div class="card-body"><div class="text-muted small">Activ</div><div class="fs-4">@Fmt.Duration(Model.Summary.Active)</div></div></div></div>
+    <div class="col"><div class="card"><div class="card-body"><div class="text-muted small">Inactiv</div><div class="fs-4">@Fmt.Duration(Model.Summary.Idle)</div></div></div></div>
+    <div class="col"><div class="card"><div class="card-body"><div class="text-muted small">Productiv</div><div class="fs-4">@Fmt.Duration(Model.Summary.Productive)</div></div></div></div>
+    <div class="col"><div class="card"><div class="card-body"><div class="text-muted small">Scor</div><div class="fs-4">@Fmt.Percent(Model.Summary.Score)</div></div></div></div>
+</div>
+
+<h2 class="h5">Aplicații folosite <small class="text-muted fs-6 fw-normal ms-2">
+    <span style="color:#2e8b57">■</span> productiv <span style="color:#d9534f" class="ms-2">■</span> neproductiv <span style="color:#8a94a6" class="ms-2">■</span> neutru</small></h2>
+@if (Model.Summary.TopApps.Count == 0)
+{
+    <p class="text-muted">Nicio activitate în această zi.</p>
+}
+else
+{
+    <div style="height:@(40 + Model.Summary.TopApps.Count * 32)px" class="mb-4"><canvas id="apps"></canvas></div>
+}
+
+@if (Model.Screenshots.Count > 0)
+{
+    <h2 class="h5">Capturi de ecran</h2>
+    <div class="d-flex flex-wrap gap-2 mb-4">
+        @foreach (var s in Model.Screenshots)
+        {
+            var url = Url.Page("/Employee", "Screenshot", new { shotId = s.Id });
+            <a href="@url" target="_blank" class="text-center small text-muted text-decoration-none">
+                <img src="@url" alt="Captură" width="200" class="d-block border rounded mb-1" loading="lazy" />
+                @ReportService.ToRomania(s.TakenUtc).ToString("HH:mm")
+            </a>
+        }
+    </div>
+}
+
+<h2 class="h5">Cronologie</h2>
+<table class="table table-sm">
+    <thead><tr><th>Interval</th><th>Aplicație</th><th>Fereastră</th><th>Categorie</th></tr></thead>
+    <tbody>
+        @foreach (var r in Model.Rows)
+        {
+            <tr class="@(r.IsIdle ? "text-muted" : "")">
+                <td class="text-nowrap">@r.StartRo.ToString("HH:mm:ss") – @r.EndRo.ToString("HH:mm:ss")</td>
+                <td>@(r.IsIdle ? "(inactiv)" : r.App)</td>
+                <td class="text-truncate" style="max-width:420px" title="@r.Title">@r.Title</td>
+                <td>@(r.IsIdle ? "" : Fmt.CategoryName(r.Category))</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@section Scripts {
+    @if (Model.Summary.TopApps.Count > 0)
+    {
+        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+        <script>
+            const data = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Summary.TopApps.Select(a => new { app = a.App, min = Math.Round(a.Time.TotalMinutes, 1), cat = a.Category.ToString() })));
+            const colors = { Productive: '#2e8b57', Unproductive: '#d9534f', Neutral: '#8a94a6' };
+            new Chart(document.getElementById('apps'), {
+                type: 'bar',
+                data: { labels: data.map(d => d.app), datasets: [{ label: 'Minute', data: data.map(d => d.min), backgroundColor: data.map(d => colors[d.cat]) }] },
+                options: { indexAxis: 'y', maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+        </script>
+    }
+}

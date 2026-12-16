@@ -1,0 +1,50 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
+using Monitorizare.Server.Api;
+using Monitorizare.Server.Data;
+using Monitorizare.Server.Reports;
+
+namespace Server.Pages;
+
+public class EmployeeModel(AppDb db, ReportService reports, IConfiguration cfg) : PageModel
+{
+    public record Row(DateTime StartRo, DateTime EndRo, string App, string Title, bool IsIdle, Category Category);
+
+    public Employee Employee { get; private set; } = null!;
+    public DateOnly Day { get; private set; }
+    public DaySummary Summary { get; private set; } = null!;
+    public IReadOnlyList<Row> Rows { get; private set; } = [];
+    public IReadOnlyList<Screenshot> Screenshots { get; private set; } = [];
+
+    public async Task<IActionResult> OnGetAsync(int id, DateOnly? day)
+    {
+        var emp = await db.Employees.FindAsync(id);
+        if (emp is null) return NotFound();
+        Employee = emp;
+        Day = day ?? Fmt.TodayRo();
+        Summary = (await reports.GetRangeAsync(id, Day, Day)).Single();
+
+        var classifier = new AppClassifier(await db.Categories.OrderBy(c => c.Id).ToListAsync());
+        Rows = (await reports.GetSessionsAsync(id, Day))
+            .Select(s => new Row(ReportService.ToRomania(s.StartUtc), ReportService.ToRomania(s.EndUtc), s.ProcessName, s.WindowTitle, s.IsIdle,
+                s.IsIdle ? Category.Neutral : classifier.Classify(s.ProcessName, s.WindowTitle)))
+            .ToList();
+
+        var from = ReportService.DayStartUtc(Day);
+        var to = ReportService.DayStartUtc(Day.AddDays(1));
+        Screenshots = await db.Screenshots.Where(s => s.EmployeeId == id && s.TakenUtc >= from && s.TakenUtc < to)
+            .OrderBy(s => s.TakenUtc).ToListAsync();
+        return Page();
+    }
+
+    public async Task<IActionResult> OnGetScreenshotAsync(long shotId)
+    {
+        var shot = await db.Screenshots.FindAsync(shotId);
+        if (shot is null) return NotFound();
+        var root = Path.GetFullPath(AgentEndpoints.StorageRoot(cfg));
+        var full = Path.GetFullPath(Path.Combine(root, shot.FilePath));
+        if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !System.IO.File.Exists(full)) return NotFound();
+        return PhysicalFile(full, "image/jpeg");
+    }
+}

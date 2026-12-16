@@ -1,0 +1,24 @@
+@page
+@model LoginModel
+@{ ViewData["Title"] = "Autentificare"; }
+
+<div class="row justify-content-center mt-5">
+    <div class="col-sm-8 col-md-5 col-lg-4">
+        <h1 class="h4 mb-3">Autentificare manager</h1>
+        @if (Model.Error is not null)
+        {
+            <div class="alert alert-danger">@Model.Error</div>
+        }
+        <form method="post">
+            <div class="mb-3">
+                <label class="form-label" asp-for="UserName">Utilizator</label>
+                <input class="form-control" asp-for="UserName" autocomplete="username" autofocus />
+            </div>
+            <div class="mb-3">
+                <label class="form-label" asp-for="Password">Parolă</label>
+                <input class="form-control" asp-for="Password" type="password" autocomplete="current-password" />
+            </div>
+            <button class="btn btn-primary w-100" type="submit">Intră</button>
+        </form>
+    </div>
+</div>

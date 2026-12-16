@@ -1,0 +1,65 @@
+@page
+@model EmployeesModel
+@{ ViewData["Title"] = "Angajați"; }
+
+<h1 class="h4 mb-3">Angajați</h1>
+
+<div class="alert alert-secondary small">
+    Un angajat nou nu este monitorizat până nu bifați „Informat”.
+    <strong>Bifați doar după ce angajatul a semnat informarea privind monitorizarea.</strong>
+</div>
+
+@if (Model.ShownToken is not null)
+{
+    <div class="alert alert-success">
+        Token pentru agent (copiați-l acum în <code>agent.json</code> pe calculatorul angajatului; nu va mai fi afișat):
+        <div class="mt-2"><code class="user-select-all fs-6">@Model.ShownToken</code></div>
+    </div>
+}
+
+<form method="post" asp-page-handler="Add" class="d-flex gap-2 mb-4" style="max-width:480px">
+    <input class="form-control" asp-for="NewName" placeholder="Nume angajat" required maxlength="100" />
+    <button class="btn btn-primary text-nowrap" type="submit">Adaugă</button>
+</form>
+
+<table class="table align-middle">
+    <thead><tr><th>Nume</th><th>Stare</th><th class="text-end">Acțiuni</th></tr></thead>
+    <tbody>
+        @foreach (var e in Model.Employees)
+        {
+            <tr>
+                <td><a asp-page="/Employee" asp-route-id="@e.Id">@e.Name</a></td>
+                <td>
+                    @if (e.IsInformed)
+                    {
+                        <span class="badge bg-success">Informat</span>
+                        <span class="text-muted small">din @Monitorizare.Server.Reports.ReportService.ToRomania(e.InformedAtUtc!.Value).ToString("d MMM yyyy", Fmt.Ro)</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-secondary">Monitorizare inactivă</span>
+                    }
+                </td>
+                <td class="text-end">
+                    <div class="d-inline-flex gap-2">
+                        @if (e.IsInformed)
+                        {
+                            <form method="post" asp-page-handler="Suspend" asp-route-id="@e.Id"><button class="btn btn-sm btn-outline-secondary">Suspendă</button></form>
+                        }
+                        else
+                        {
+                            <form method="post" asp-page-handler="Informed" asp-route-id="@e.Id"
+                                  onsubmit="return confirm('Confirmați că @e.Name a semnat informarea privind monitorizarea?')">
+                                <button class="btn btn-sm btn-success">Informat</button>
+                            </form>
+                        }
+                        <form method="post" asp-page-handler="NewToken" asp-route-id="@e.Id"
+                              onsubmit="return confirm('Tokenul vechi nu va mai funcționa. Continuați?')">
+                            <button class="btn btn-sm btn-outline-secondary">Token nou</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>

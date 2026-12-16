@@ -3,7 +3,7 @@ using Monitorizare.Server.Data;
 
 namespace Monitorizare.Server.Reports;
 
-public record AppTime(string App, TimeSpan Time);
+public record AppTime(string App, TimeSpan Time, Category Category);
 
 public record DaySummary(
     int EmployeeId,
@@ -66,12 +66,26 @@ public class ReportService(AppDb db)
         return await q.ToListAsync();
     }
 
+    private static readonly HashSet<string> Browsers = new(StringComparer.OrdinalIgnoreCase)
+        { "chrome", "msedge", "firefox", "opera", "brave", "vivaldi" };
+
+    /// <summary>
+    /// Eticheta din rapoarte: numele procesului, iar pentru browsere site-ul/pagina
+    /// (primul segment din „Pagină - Site - Google Chrome”) cu numele browserului.
+    /// </summary>
+    public static string AppLabel(string processName, string windowTitle)
+    {
+        if (!Browsers.Contains(processName)) return processName;
+        var first = windowTitle.Split(" - ", 2)[0].Trim();
+        return first.Length == 0 ? processName : $"{first} ({processName})";
+    }
+
     private static DaySummary Summarize(Employee emp, DateOnly dayRo, IEnumerable<ActivitySession> sessions, AppClassifier classifier)
     {
         var dayStart = DayStartUtc(dayRo);
         var dayEnd = DayStartUtc(dayRo.AddDays(1));
         TimeSpan active = TimeSpan.Zero, idle = TimeSpan.Zero, productive = TimeSpan.Zero;
-        var perApp = new Dictionary<string, TimeSpan>(StringComparer.OrdinalIgnoreCase);
+        var perApp = new Dictionary<string, (TimeSpan Time, Category Cat)>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var s in sessions)
         {
@@ -82,12 +96,15 @@ public class ReportService(AppDb db)
 
             if (s.IsIdle) { idle += len; continue; }
             active += len;
-            if (classifier.Classify(s.ProcessName, s.WindowTitle) == Category.Productive) productive += len;
-            perApp[s.ProcessName] = perApp.GetValueOrDefault(s.ProcessName) + len;
+            var cat = classifier.Classify(s.ProcessName, s.WindowTitle);
+            if (cat == Category.Productive) productive += len;
+            var label = AppLabel(s.ProcessName, s.WindowTitle);
+            perApp[label] = (perApp.GetValueOrDefault(label).Time + len, cat);
         }
 
         var score = active > TimeSpan.Zero ? productive / active : 0;
-        var top = perApp.OrderByDescending(kv => kv.Value).Take(10).Select(kv => new AppTime(kv.Key, kv.Value)).ToList();
+        var top = perApp.OrderByDescending(kv => kv.Value.Time).Take(10)
+            .Select(kv => new AppTime(kv.Key, kv.Value.Time, kv.Value.Cat)).ToList();
         return new DaySummary(emp.Id, emp.Name, dayRo, active, idle, productive, score, top);
     }
 }

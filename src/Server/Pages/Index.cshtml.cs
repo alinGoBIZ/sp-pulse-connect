@@ -1,19 +1,20 @@
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
+using Monitorizare.Server.Data;
+using Monitorizare.Server.Reports;
 
 namespace Server.Pages;
 
-public class IndexModel : PageModel
+public class IndexModel(ReportService reports, AppDb db) : PageModel
 {
-    private readonly ILogger<IndexModel> _logger;
+    public DateOnly Day { get; private set; }
+    public IReadOnlyList<DaySummary> Rows { get; private set; } = [];
+    public HashSet<int> NotInformed { get; private set; } = [];
 
-    public IndexModel(ILogger<IndexModel> logger)
+    public async Task OnGetAsync(DateOnly? day)
     {
-        _logger = logger;
-    }
-
-    public void OnGet()
-    {
-
+        Day = day ?? Fmt.TodayRo();
+        Rows = await reports.GetDayAsync(Day);
+        NotInformed = (await db.Employees.Where(e => !e.IsInformed).Select(e => e.Id).ToListAsync()).ToHashSet();
     }
 }

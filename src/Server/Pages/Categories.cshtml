@@ -1,0 +1,35 @@
+@page
+@model CategoriesModel
+@{ ViewData["Title"] = "Categorii aplicații"; }
+
+<h1 class="h4 mb-3">Categorii aplicații</h1>
+<p class="text-muted">
+    Fiecare regulă caută un cuvânt în numele aplicației sau în titlul ferestrei (de ex. <code>excel</code>, <code>youtube</code>, <code>facebook</code>).
+    Prima regulă care se potrivește decide categoria; ce nu se potrivește e „Neutru”.
+</p>
+
+<form method="post" asp-page-handler="Add" class="d-flex gap-2 mb-4" style="max-width:560px">
+    <input class="form-control" asp-for="Pattern" placeholder="cuvânt căutat" required maxlength="100" />
+    <select class="form-select" asp-for="Category" style="max-width:180px">
+        <option value="@Category.Productive">Productiv</option>
+        <option value="@Category.Unproductive">Neproductiv</option>
+        <option value="@Category.Neutral">Neutru</option>
+    </select>
+    <button class="btn btn-primary" type="submit">Adaugă</button>
+</form>
+
+<table class="table align-middle" style="max-width:560px">
+    <thead><tr><th>Cuvânt</th><th>Categorie</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var c in Model.Items)
+        {
+            <tr>
+                <td><code>@c.Pattern</code></td>
+                <td>@Fmt.CategoryName(c.Category)</td>
+                <td class="text-end">
+                    <form method="post" asp-page-handler="Delete" asp-route-id="@c.Id"><button class="btn btn-sm btn-outline-danger">Șterge</button></form>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>

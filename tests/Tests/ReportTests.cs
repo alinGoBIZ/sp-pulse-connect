@@ -57,6 +57,13 @@ public class ReportTests
         Assert.Equal("EXCEL", day.TopApps[0].App);
     }
 
+    [Theory]
+    [InlineData("EXCEL", "Buget.xlsx - Excel", "EXCEL")]
+    [InlineData("chrome", "YouTube - Google Chrome", "YouTube (chrome)")]
+    [InlineData("msedge", "", "msedge")]
+    public void AppLabel_SplitsBrowsersBySite(string proc, string title, string expected) =>
+        Assert.Equal(expected, ReportService.AppLabel(proc, title));
+
     [Fact]
     public async Task Score_ZeroWhenNoActivity()
     {
