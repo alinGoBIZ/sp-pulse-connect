@@ -1,31 +1,26 @@
-# Monitorizare activitate angajați
+# SP Pulse Connect
 
-Instrument intern: un agent Windows vizibil trimite numele aplicației active, perioadele de inactivitate și evenimente USB
-la un server cu panou web pentru manager. Fără înregistrarea tastelor, fără mod ascuns; datele se șterg după 30 de zile.
+Aplicație internă pentru inventarul de activitate profesională pe dispozitivele companiei. În această ramură, agentul este vizibil, oferă pauză și ieșire, colectează numai în programul autorizat și nu înregistrează tastele, titlurile ferestrelor, numele documentelor, capturi automate sau audio-video. Datele operaționale sunt limitate la 30 zile.
 
-- Design: [docs/2026-12-16-monitorizare-design.md](docs/2026-12-16-monitorizare-design.md)
-- Instalare în firmă: [docs/INSTALARE.md](docs/INSTALARE.md)
+## Structură
 
-## Dezvoltare
-
-Această ramură revizuită folosește .NET 10 LTS; documentele de design și briefurile istorice din repo descriu versiunea anterioară și nu sunt instrucțiuni de instalare.
-
-Necesită .NET 10 SDK. Pe Windows cu Smart App Control pornit, build-urile locale nesemnate sunt blocate.
-
-```powershell
-dotnet test
-dotnet run --project src/Server
-```
-
-În modul Development, configurați local un hash pentru contul admin. Nu comiteți parole.
-Agentul citește `agent.json` de lângă executabil (vezi `src/Agent/agent.example.json`).
-
-Ieșirile de build merg în `%TEMP%\monitorizare-build` (vezi `Directory.Build.props`), pentru că Windows nu încarcă DLL-uri native din căi mai lungi de 260 de caractere.
-
-| Proiect | Rol |
+| Cale | Rol |
 |---|---|
-| `src/Shared` | DTO-uri comune agent ↔ server |
-| `src/Server` | API pentru agenți, panou Razor Pages, rapoarte, ștergere automată |
-| `src/Agent` | Agent WinForms în tray: urmărire, coadă offline, „Ce se colectează despre mine” |
-| `tests/Tests` | xUnit: API, rapoarte, panou, agent |
+| `src/Server` | Panou web ASP.NET Core Razor Pages, API, EF Core/SQLite |
+| `src/Agent` | Agent Windows 1.1.0, WinForms |
+| `src/Updater` | Actualizare agent cu verificare și rollback |
+| `src/Shared` | DTO-uri și verificarea semnăturii |
+| `src/SignTool` | Semnarea pachetelor |
+| `tests/Tests` | Teste xUnit |
+| `deploy/` | Caddy, systemd și instalator Ubuntu |
+| `scripts/` | Publicare și instalare |
 
+## Instalare și validare
+
+- [Instalare VPS — instrucțiuni valabile pentru această ramură](docs/INSTALARE.md)
+- [Release agent — numai după validare](docs/RELEASE-AGENT.md)
+
+Necesită .NET 10 LTS pe mașina de build. Pe Windows se rulează `dotnet test tests/Tests/Tests.csproj -c Release`. Publicare Linux: `bash scripts/publish-server-linux.sh` (sau PowerShell pe Windows).
+Workflow-ul de validare produce artefactul numai dacă testele și build-ul trec. Nu publicați un release nevalidat și nu folosiți versiunile vechi ale agentului.
+
+Cheia privată de semnare rămâne offline. Nu comiteți parole, tokenuri sau credențiale VPS. Documentele de design și `docs/BRIEF-CODEX.md` sunt istorice; nu conțin instrucțiuni de instalare valabile pentru această ramură.
