@@ -21,7 +21,9 @@ Serverul rulează la fel pe Linux sau Windows. **Recomandat: Ubuntu Server** (ma
 
 ### Varianta Ubuntu Server (recomandat)
 
-Pe un VPS cu **Ubuntu Server 24.04 LTS**, în spatele unui reverse-proxy **Caddy** care termină TLS (certificat Let's Encrypt gratuit, reînnoit automat). Serverul ascultă doar pe `127.0.0.1:5080`; din afară se ajunge la el doar prin HTTPS, prin Caddy.
+Pe un VPS cu **Ubuntu Server 24.04 LTS**, în spatele unui reverse-proxy **Caddy** care termină TLS (certificat Let's Encrypt gratuit, reînnoit automat). Serverul ascultă doar pe `127.0.0.1:5080`; din afară se ajunge la el doar prin HTTPS, prin Caddy. Un singur script face toată instalarea.
+
+**Înainte:** cumpărați un domeniu (sau subdomeniu) și adăugați-i o înregistrare DNS **A** (și **AAAA** dacă aveți IPv6) spre IP-ul VPS-ului. Deschideți porturile **80** și **443** în firewall-ul providerului (Caddy are nevoie de ele pentru certificat).
 
 1. Pe calculatorul de dezvoltare (Windows), construiți pachetul Linux:
 
@@ -29,47 +31,26 @@ Pe un VPS cu **Ubuntu Server 24.04 LTS**, în spatele unui reverse-proxy **Caddy
    .\scripts\publish-server-linux.ps1
    ```
 
-   Rezultă `publish\Server-linux` (binarul `Server` + `monitorizare.service`, `Caddyfile`, `appsettings.Production.json`).
-2. Copiați folderul pe VPS și instalați dependențele:
+   Rezultă `publish\Server-linux` (binarul `Server` + scriptul `install-on-vps.sh` + șabloanele de deployment).
+2. Copiați folderul pe VPS, de ex. cu `scp`:
 
-   ```bash
-   sudo useradd --system --home /opt/monitorizare --shell /usr/sbin/nologin monitorizare
-   sudo mkdir -p /opt/monitorizare /var/lib/monitorizare
-   # copiați conținutul publish\Server-linux în /opt/monitorizare (ex. prin scp)
-   sudo chmod +x /opt/monitorizare/Server
-   sudo chown -R monitorizare:monitorizare /opt/monitorizare /var/lib/monitorizare
+   ```powershell
+   scp -r .\publish\Server-linux user@vps:/tmp/monitorizare
    ```
 
-3. Alegeți parola de administrator și generați-i hash-ul, apoi puneți-l în `appsettings.Production.json`:
+3. Pe VPS, rulați instalatorul unic (ca root), cu domeniul vostru:
 
    ```bash
-   cd /opt/monitorizare && sudo -u monitorizare ./Server hash-password "parola-voastra"
-   sudo -u monitorizare nano /opt/monitorizare/appsettings.Production.json   # PasswordHash + (opțional) Storage:Root
+   cd /tmp/monitorizare && chmod +x install-on-vps.sh
+   sudo ./install-on-vps.sh --domain monitorizare.exemplu.ro
    ```
 
-   Fișierul are deja `"Urls": "http://127.0.0.1:5080"` și `"ReverseProxy": true` — nu le schimbați.
-4. Porniți serverul ca serviciu:
+   Vă cere parola de administrator, apoi face tot: utilizator de sistem, folderele în `/opt/monitorizare` + `/var/lib/monitorizare`, `appsettings.Production.json`, serviciul systemd (pornit și activat la boot), instalarea și configurarea Caddy (HTTPS), regulile ufw. Parola o puteți da și neinteractiv cu `--password '...'`. Scriptul e sigur de re-rulat (actualizează binarul și repornește).
+4. Deschideți `https://monitorizare.exemplu.ro` și autentificați-vă.
 
-   ```bash
-   sudo cp /opt/monitorizare/monitorizare.service /etc/systemd/system/
-   sudo systemctl daemon-reload
-   sudo systemctl enable --now monitorizare
-   journalctl -u monitorizare -f        # verificați că a pornit
-   ```
+În agent (`install-agent.ps1`), folosiți `https://monitorizare.exemplu.ro` ca server — **fără port** (443 e implicit pentru HTTPS).
 
-5. Instalați Caddy și porniți reverse-proxy-ul pentru HTTPS:
-
-   ```bash
-   sudo apt install -y caddy
-   sudo cp /opt/monitorizare/Caddyfile /etc/caddy/Caddyfile
-   sudo nano /etc/caddy/Caddyfile       # înlocuiți monitorizare.exemplu.ro cu domeniul vostru
-   sudo systemctl reload caddy
-   ```
-
-   Domeniul trebuie să indice (înregistrare DNS A/AAAA) spre IP-ul VPS-ului, iar porturile **80** și **443** să fie deschise în firewall-ul providerului. Caddy obține singur certificatul la prima accesare.
-6. Deschideți `https://<domeniul-vostru>` și autentificați-vă.
-
-În agent (`agent.json`) și în `install-agent.ps1`, folosiți `https://<domeniul-vostru>` ca server. **Fără port** (443 e implicit pentru HTTPS).
+> **Actualizarea serverului** mai târziu: re-publicați (`publish-server-linux.ps1`), copiați folderul pe VPS și rulați din nou `install-on-vps.sh` cu același domeniu. Datele din `/var/lib/monitorizare` rămân neatinse.
 
 ### Varianta Windows
 
