@@ -9,6 +9,12 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<AppCategory> Categories => Set<AppCategory>();
     public DbSet<Screenshot> Screenshots => Set<Screenshot>();
     public DbSet<Settings> Settings => Set<Settings>();
+    public DbSet<Department> Departments => Set<Department>();
+    public DbSet<WorkSchedule> WorkSchedules => Set<WorkSchedule>();
+    public DbSet<Monitorizare.Server.Alerts.AlertRule> AlertRules => Set<Monitorizare.Server.Alerts.AlertRule>();
+    public DbSet<UsbEvent> UsbEvents => Set<UsbEvent>();
+    public DbSet<OpenFile> OpenFiles => Set<OpenFile>();
+    public DbSet<Keystroke> Keystrokes => Set<Keystroke>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {

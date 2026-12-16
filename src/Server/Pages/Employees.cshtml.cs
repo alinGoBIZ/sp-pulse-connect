@@ -10,6 +10,7 @@ namespace Server.Pages;
 public class EmployeesModel(AppDb db) : PageModel
 {
     public IReadOnlyList<Employee> Employees { get; private set; } = [];
+    public IReadOnlyList<Department> Departments { get; private set; } = [];
     [BindProperty] public string NewName { get; set; } = "";
     /// <summary>Tokenul se afișează doar imediat după generare.</summary>
     [TempData] public string? ShownToken { get; set; }
@@ -17,7 +18,20 @@ public class EmployeesModel(AppDb db) : PageModel
 
     public static string NewAgentToken() => WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
 
-    public async Task OnGetAsync() => Employees = await db.Employees.OrderBy(e => e.Name).ToListAsync();
+    public async Task OnGetAsync()
+    {
+        Employees = await db.Employees.OrderBy(e => e.Name).ToListAsync();
+        Departments = await db.Departments.OrderBy(d => d.Name).ToListAsync();
+    }
+
+    public async Task<IActionResult> OnPostAssignAsync(int id, int? departmentId)
+    {
+        var emp = await db.Employees.FindAsync(id);
+        if (emp is null) return NotFound();
+        emp.DepartmentId = departmentId == 0 ? null : departmentId;
+        await db.SaveChangesAsync();
+        return RedirectToPage();
+    }
 
     public async Task<IActionResult> OnPostAddAsync()
     {

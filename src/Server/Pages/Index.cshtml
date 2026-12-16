@@ -1,45 +1,117 @@
 @page
 @model IndexModel
-@{ ViewData["Title"] = "Astăzi"; }
+@{
+    ViewData["Title"] = "Panou";
+    string Dot(LiveState s) => s == LiveState.Active ? "active" : s == LiveState.Idle ? "idle" : "offline";
+    var deltaPct = Model.Kpis.ScoreDeltaVsLastWeek * 100;
+}
 
-<div class="d-flex align-items-center justify-content-between mb-3">
-    <h1 class="h4 m-0">Activitate — @Model.Day.ToString("dddd, d MMMM yyyy", Fmt.Ro)</h1>
-    <form method="get" class="d-flex gap-2 text-nowrap">
-        <a class="btn btn-outline-secondary btn-sm" href="?day=@Model.Day.AddDays(-1).ToString("yyyy-MM-dd")">‹ Ziua anterioară</a>
-        <input class="form-control form-control-sm" type="date" name="day" value="@Model.Day.ToString("yyyy-MM-dd")" onchange="this.form.submit()" />
-        <a class="btn btn-outline-secondary btn-sm" href="?day=@Model.Day.AddDays(1).ToString("yyyy-MM-dd")">Ziua următoare ›</a>
+@if (Model.Departments.Count > 0)
+{
+    <form method="get" class="mb-3">
+        <select name="dept" class="form-select" style="max-width:240px" onchange="this.form.submit()">
+            <option value="">Toate departamentele</option>
+            @foreach (var d in Model.Departments)
+            {
+                <option value="@d.Id" selected="@(Model.Dept == d.Id)">@d.Name</option>
+            }
+        </select>
     </form>
+}
+
+<!-- Stare live -->
+<div class="card mb-3"><div class="card-body">
+    <div class="section-title">Activi acum</div>
+    @if (Model.Live.Count == 0)
+    {
+        <div class="text-muted">Niciun angajat. <a asp-page="/Employees">Adaugă primul angajat</a>.</div>
+    }
+    else
+    {
+        <div class="live-list">
+            @foreach (var l in Model.Live)
+            {
+                <a class="live-pill text-decoration-none" asp-page="/Employee" asp-route-id="@l.EmployeeId">
+                    <span class="dot @Dot(l.State)"></span>@l.Name
+                </a>
+            }
+        </div>
+    }
+</div></div>
+
+<!-- Carduri KPI -->
+<div class="kpi-row">
+    <div class="card kpi"><div class="label">Activi acum</div><div class="value">@Model.Kpis.ActiveNow</div></div>
+    <div class="card kpi"><div class="label">Ore active azi</div><div class="value">@Fmt.Duration(Model.Kpis.ActiveToday)</div></div>
+    <div class="card kpi"><div class="label">Productivitate medie</div><div class="value">@Fmt.Percent(Model.Kpis.AvgScoreToday)</div></div>
+    <div class="card kpi">
+        <div class="label">Față de săptămâna trecută</div>
+        <div class="value delta @(deltaPct >= 0 ? "up" : "down")">@(deltaPct >= 0 ? "+" : "")@deltaPct.ToString("0", Fmt.Ro)%</div>
+    </div>
 </div>
 
-@if (Model.Rows.Count == 0)
-{
-    <div class="alert alert-info">Nu există angajați. <a asp-page="/Employees">Adaugă primul angajat</a>.</div>
-}
-else
-{
-    <table class="table table-hover align-middle">
-        <thead>
-            <tr><th>Angajat</th><th class="text-end">Activ</th><th class="text-end">Inactiv</th><th class="text-end">Productiv</th><th style="width:25%">Scor</th><th>Aplicația principală</th></tr>
-        </thead>
-        <tbody>
-            @foreach (var r in Model.Rows)
-            {
-                <tr>
-                    <td>
-                        <a asp-page="/Employee" asp-route-id="@r.EmployeeId" asp-route-day="@Model.Day.ToString("yyyy-MM-dd")">@r.EmployeeName</a>
-                        @if (Model.NotInformed.Contains(r.EmployeeId)) { <span class="badge bg-secondary ms-1">nemonitorizat</span> }
-                    </td>
-                    <td class="text-end">@Fmt.Duration(r.Active)</td>
-                    <td class="text-end text-muted">@Fmt.Duration(r.Idle)</td>
-                    <td class="text-end">@Fmt.Duration(r.Productive)</td>
-                    <td>
-                        <div class="progress" role="progressbar" aria-valuenow="@((int)(r.Score * 100))" aria-valuemin="0" aria-valuemax="100">
-                            <div class="progress-bar" style="width:@((int)(r.Score * 100))%">@Fmt.Percent(r.Score)</div>
-                        </div>
-                    </td>
-                    <td>@(r.TopApps.FirstOrDefault()?.App ?? "—")</td>
-                </tr>
-            }
-        </tbody>
-    </table>
+<div class="grid-2">
+    <div class="card"><div class="card-body">
+        <div class="section-title">Productivitatea echipei (30 de zile)</div>
+        <div class="chart-box"><canvas id="trend"></canvas></div>
+    </div></div>
+    <div class="card"><div class="card-body">
+        <div class="section-title">Top aplicații azi</div>
+        @if (Model.TopApps.Count == 0) { <div class="text-muted">Nicio activitate azi.</div> }
+        else { <div class="chart-box"><canvas id="apps"></canvas></div> }
+    </div></div>
+</div>
+
+<div class="card mt-3"><div class="card-body">
+    <div class="section-title">Clasament (azi, cu ultima săptămână)</div>
+    @{ var rank = 0; }
+    @foreach (var r in Model.Leaderboard)
+    {
+        rank++;
+        <div class="lb-row">
+            <div class="lb-rank">@rank</div>
+            <div><a asp-page="/Employee" asp-route-id="@r.EmployeeId">@r.Name</a></div>
+            <div class="spark-box"><canvas class="spark" data-points="@string.Join(',', r.Last7Scores.Select(s => (s * 100).ToString("0", Fmt.Ro)))"></canvas></div>
+            <div class="lb-score text-end">@Fmt.Percent(r.ScoreToday)</div>
+        </div>
+    }
+    @if (Model.Leaderboard.Count == 0) { <div class="text-muted">Niciun angajat.</div> }
+</div></div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script>
+        const css = getComputedStyle(document.body);
+        const col = n => css.getPropertyValue(n).trim();
+        const noGrid = { x: { grid: { display: false } }, y: { beginAtZero: true, max: 100, grid: { color: col('--border') } } };
+
+        const trend = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Trend.Select(p => new { d = p.Day.ToString("dd.MM"), v = Math.Round(p.Score * 100, 1) })));
+        new Chart(document.getElementById('trend'), {
+            type: 'line',
+            data: { labels: trend.map(t => t.d), datasets: [{ data: trend.map(t => t.v), borderColor: col('--accent'), backgroundColor: 'rgba(47,111,219,.1)', fill: true, tension: .3, pointRadius: 0 }] },
+            options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: noGrid }
+        });
+
+        @if (Model.TopApps.Count > 0)
+        {
+            <text>
+            const colors = { Productive: col('--productive'), Unproductive: col('--unproductive'), Neutral: col('--neutral') };
+            const apps = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.TopApps.Select(a => new { app = a.App, min = Math.Round(a.Time.TotalMinutes, 1), cat = a.Category.ToString() })));
+            new Chart(document.getElementById('apps'), {
+                type: 'bar',
+                data: { labels: apps.map(a => a.app), datasets: [{ data: apps.map(a => a.min), backgroundColor: apps.map(a => colors[a.cat]) }] },
+                options: { indexAxis: 'y', maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+            </text>
+        }
+
+        document.querySelectorAll('canvas.spark').forEach(c => {
+            const pts = c.dataset.points.split(',').map(Number);
+            new Chart(c, {
+                type: 'line',
+                data: { labels: pts.map((_, i) => i), datasets: [{ data: pts, borderColor: col('--accent'), pointRadius: 0, tension: .3 }] },
+                options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { display: false }, y: { display: false, min: 0, max: 100 } } }
+            });
+        });
+    </script>
 }

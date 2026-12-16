@@ -46,6 +46,28 @@ public class TestServer : WebApplicationFactory<Program>
         return e;
     });
 
+    /// <summary>Client autentificat ca managerul admin de test.</summary>
+    public async Task<HttpClient> LoggedInAsync()
+    {
+        var c = CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var token = TokenFrom(await c.GetStringAsync("/Login"));
+        await c.PostAsync("/Login", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["UserName"] = "admin", ["Password"] = "parola-test", ["__RequestVerificationToken"] = token,
+        }));
+        return c;
+    }
+
+    /// <summary>POST de formular cu tokenul antiforgery preluat din <paramref name="tokenPage"/> (sau din url).</summary>
+    public async Task<HttpResponseMessage> PostFormAsync(HttpClient c, string url, Dictionary<string, string> fields, string? tokenPage = null)
+    {
+        fields["__RequestVerificationToken"] = TokenFrom(await c.GetStringAsync(tokenPage ?? url));
+        return await c.PostAsync(url, new FormUrlEncodedContent(fields));
+    }
+
+    public static string TokenFrom(string html) =>
+        System.Text.RegularExpressions.Regex.Match(html, "name=\"__RequestVerificationToken\" type=\"hidden\" value=\"([^\"]+)\"").Groups[1].Value;
+
     public HttpClient AgentClient(string token)
     {
         var c = CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });

@@ -40,6 +40,86 @@ public static class AgentEndpoints
                 });
                 added++;
             }
+            emp.LastSeenUtc = DateTime.UtcNow; // stare live: agentul tocmai a trimis date
+            await db.SaveChangesAsync();
+            return Results.Ok(new { accepted = added });
+        });
+
+        g.MapPost("/usb", async (HttpContext ctx, UsbEventDto[] batch, AppDb db) =>
+        {
+            var (emp, error) = await AuthenticateAsync(ctx, db);
+            if (emp is null) return error!;
+            if (batch.Length > MaxBatch) return Results.BadRequest($"Maxim {MaxBatch} evenimente pe lot.");
+
+            var ids = batch.Select(d => d.ClientId).Distinct().ToList();
+            var existing = (await db.UsbEvents.Where(u => ids.Contains(u.ClientId)).Select(u => u.ClientId).ToListAsync()).ToHashSet();
+            var added = 0;
+            foreach (var d in batch)
+            {
+                if (!existing.Add(d.ClientId)) continue; // dedupe după ClientId
+                db.UsbEvents.Add(new UsbEvent
+                {
+                    EmployeeId = emp.Id, ClientId = d.ClientId,
+                    Action = Truncate(d.Action, 32), DeviceName = Truncate(d.DeviceName, 256),
+                    WhenUtc = DateTime.SpecifyKind(d.WhenUtc, DateTimeKind.Utc),
+                });
+                added++;
+            }
+            emp.LastSeenUtc = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+            return Results.Ok(new { accepted = added });
+        });
+
+        g.MapPost("/files", async (HttpContext ctx, OpenFileDto[] batch, AppDb db) =>
+        {
+            var (emp, error) = await AuthenticateAsync(ctx, db);
+            if (emp is null) return error!;
+            if (batch.Length > MaxBatch) return Results.BadRequest($"Maxim {MaxBatch} fișiere pe lot.");
+
+            var ids = batch.Select(d => d.ClientId).Distinct().ToList();
+            var existing = (await db.OpenFiles.Where(f => ids.Contains(f.ClientId)).Select(f => f.ClientId).ToListAsync()).ToHashSet();
+            var added = 0;
+            foreach (var d in batch)
+            {
+                if (!existing.Add(d.ClientId)) continue;
+                db.OpenFiles.Add(new OpenFile
+                {
+                    EmployeeId = emp.Id, ClientId = d.ClientId,
+                    Path = Truncate(d.Path, 512), WhenUtc = DateTime.SpecifyKind(d.WhenUtc, DateTimeKind.Utc),
+                });
+                added++;
+            }
+            emp.LastSeenUtc = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+            return Results.Ok(new { accepted = added });
+        });
+
+        g.MapPost("/keys", async (HttpContext ctx, KeystrokeDto[] batch, AppDb db) =>
+        {
+            var (emp, error) = await AuthenticateAsync(ctx, db);
+            if (emp is null) return error!;
+            // Apărare în adâncime: nici informat nu înseamnă taste, dacă managerul nu a activat explicit.
+            if (!(await db.Settings.SingleAsync()).KeystrokesEnabled) return Results.StatusCode(StatusCodes.Status403Forbidden);
+            if (batch.Length > MaxBatch) return Results.BadRequest($"Maxim {MaxBatch} segmente pe lot.");
+
+            var ids = batch.Select(d => d.ClientId).Distinct().ToList();
+            var existing = (await db.Keystrokes.Where(k => ids.Contains(k.ClientId)).Select(k => k.ClientId).ToListAsync()).ToHashSet();
+            var added = 0;
+            foreach (var d in batch)
+            {
+                if (!existing.Add(d.ClientId)) continue;
+                db.Keystrokes.Add(new Keystroke
+                {
+                    EmployeeId = emp.Id, ClientId = d.ClientId,
+                    ProcessName = Truncate(d.ProcessName, 128),
+                    WindowTitle = Truncate(d.WindowTitle, ActivitySession.MaxTitleLength),
+                    Text = Truncate(d.Text, Keystroke.MaxTextLength),
+                    StartUtc = DateTime.SpecifyKind(d.StartUtc, DateTimeKind.Utc),
+                    EndUtc = DateTime.SpecifyKind(d.EndUtc, DateTimeKind.Utc),
+                });
+                added++;
+            }
+            emp.LastSeenUtc = DateTime.UtcNow;
             await db.SaveChangesAsync();
             return Results.Ok(new { accepted = added });
         });
@@ -49,7 +129,7 @@ public static class AgentEndpoints
             var (emp, error) = await AuthenticateAsync(ctx, db);
             if (emp is null) return error!;
             var s = await db.Settings.SingleAsync();
-            return Results.Ok(new AgentConfigDto(s.ScreenshotsEnabled, s.ScreenshotIntervalMinutes, s.IdleThresholdSeconds));
+            return Results.Ok(new AgentConfigDto(s.ScreenshotsEnabled, s.ScreenshotIntervalMinutes, s.IdleThresholdSeconds, s.KeystrokesEnabled));
         });
 
         g.MapPost("/screenshot", async (HttpContext ctx, IFormFile file, AppDb db, IConfiguration cfg) =>

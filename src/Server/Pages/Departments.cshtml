@@ -1,0 +1,29 @@
+@page
+@model DepartmentsModel
+@{ ViewData["Title"] = "Departamente"; }
+
+<div class="card" style="max-width:560px"><div class="card-body">
+    <form method="post" asp-page-handler="Add" class="d-flex gap-2 mb-3">
+        <input class="form-control" asp-for="Name" placeholder="Nume departament (ex. Vânzări)" required maxlength="80" />
+        <button class="btn btn-primary text-nowrap" type="submit">Adaugă</button>
+    </form>
+    <table class="table align-middle mb-0">
+        <thead><tr><th>Departament</th><th class="text-end">Angajați</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var r in Model.Items)
+            {
+                <tr>
+                    <td>@r.Dept.Name</td>
+                    <td class="text-end">@r.Count</td>
+                    <td class="text-end">
+                        <form method="post" asp-page-handler="Delete" asp-route-id="@r.Dept.Id"
+                              onsubmit="return confirm('Ștergeți departamentul? Angajații rămân, fără departament.')">
+                            <button class="btn btn-sm btn-outline-danger">Șterge</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+            @if (Model.Items.Count == 0) { <tr><td colspan="3" class="text-muted">Niciun departament.</td></tr> }
+        </tbody>
+    </table>
+</div></div>

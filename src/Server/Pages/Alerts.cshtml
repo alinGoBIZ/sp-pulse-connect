@@ -1,0 +1,67 @@
+@page
+@using Monitorizare.Server.Alerts
+@model AlertsModel
+@{ ViewData["Title"] = "Alerte"; }
+
+<h2 class="h5">Alerte active</h2>
+@if (Model.Active.Count == 0)
+{
+    <div class="alert alert-success">Nicio alertă activă.</div>
+}
+else
+{
+    <div class="list-group mb-4">
+        @foreach (var a in Model.Active)
+        {
+            <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
+               asp-page="/Employee" asp-route-id="@a.EmployeeId">
+                <span><span class="fw-semibold">@a.Name</span> — @a.Message</span>
+                <span class="badge bg-danger rounded-pill">!</span>
+            </a>
+        }
+    </div>
+}
+
+<h2 class="h5">Reguli</h2>
+<div class="card mb-3" style="max-width:640px"><div class="card-body">
+    <form method="post" asp-page-handler="Add" class="row g-2 align-items-end">
+        <div class="col-12 col-md-7">
+            <label class="form-label" asp-for="NewType">Tip</label>
+            <select class="form-select" asp-for="NewType">
+                @foreach (AlertType t in Enum.GetValues<AlertType>())
+                {
+                    <option value="@t">@AlertsModel.TypeLabel(t)</option>
+                }
+            </select>
+        </div>
+        <div class="col-8 col-md-3">
+            <label class="form-label" asp-for="NewThreshold">Prag</label>
+            <input class="form-control" asp-for="NewThreshold" type="number" min="1" />
+        </div>
+        <div class="col-4 col-md-2">
+            <button class="btn btn-primary w-100" type="submit">Adaugă</button>
+        </div>
+    </form>
+</div></div>
+
+<table class="table align-middle" style="max-width:640px">
+    <tbody>
+        @foreach (var r in Model.Rules)
+        {
+            <tr class="@(r.Enabled ? "" : "text-muted")">
+                <td>@AlertsModel.TypeLabel(r.Type)</td>
+                <td class="text-nowrap">@r.Threshold @AlertsModel.Unit(r.Type)</td>
+                <td class="text-end">
+                    <form method="post" asp-page-handler="Toggle" asp-route-id="@r.Id" class="d-inline">
+                        <button class="btn btn-sm btn-outline-secondary">@(r.Enabled ? "Dezactivează" : "Activează")</button>
+                    </form>
+                    <form method="post" asp-page-handler="Delete" asp-route-id="@r.Id" class="d-inline"
+                          onsubmit="return confirm('Ștergeți regula?')">
+                        <button class="btn btn-sm btn-outline-danger">Șterge</button>
+                    </form>
+                </td>
+            </tr>
+        }
+        @if (Model.Rules.Count == 0) { <tr><td class="text-muted">Nicio regulă. Adăugați una mai sus.</td></tr> }
+    </tbody>
+</table>

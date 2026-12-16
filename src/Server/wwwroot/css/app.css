@@ -1,0 +1,88 @@
+:root {
+  --bg: #f4f6fa;
+  --card: #ffffff;
+  --text: #1f2733;
+  --muted: #6b7686;
+  --border: #e4e8ef;
+  --sidebar-bg: #1b2434;
+  --sidebar-text: #c3ccda;
+  --sidebar-active: #2f6fdb;
+  --productive: #2e8b57;
+  --unproductive: #d9534f;
+  --neutral: #8a94a6;
+  --accent: #2f6fdb;
+}
+body.theme-dark {
+  --bg: #11161f;
+  --card: #1b2230;
+  --text: #e6eaf1;
+  --muted: #9aa5b6;
+  --border: #2a3444;
+  --sidebar-bg: #0d1219;
+  --card-shadow: none;
+}
+
+body { background: var(--bg); color: var(--text); font-family: "Segoe UI", system-ui, sans-serif; }
+a { color: var(--accent); }
+
+/* Layout cu meniu lateral */
+.app-shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+.sidebar { background: var(--sidebar-bg); color: var(--sidebar-text); padding: 18px 0; }
+.sidebar .brand { font-weight: 600; font-size: 1.15rem; color: #fff; padding: 0 20px 16px; display: block; }
+.sidebar a.nav-link { color: var(--sidebar-text); padding: 10px 20px; display: flex; align-items: center; gap: 10px; border-left: 3px solid transparent; }
+.sidebar a.nav-link:hover { background: rgba(255,255,255,.05); color: #fff; }
+.sidebar a.nav-link.active { background: rgba(47,111,219,.15); border-left-color: var(--sidebar-active); color: #fff; }
+.sidebar .badge-alert { margin-left: auto; }
+.app-main { padding: 22px 28px; }
+.topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.topbar h1 { font-size: 1.35rem; margin: 0; }
+
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+.theme-dark .card { box-shadow: none; }
+
+/* Carduri KPI */
+.kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; margin-bottom: 22px; }
+.kpi { padding: 16px 18px; }
+.kpi .label { color: var(--muted); font-size: .82rem; text-transform: uppercase; letter-spacing: .03em; }
+.kpi .value { font-size: 1.7rem; font-weight: 600; margin-top: 4px; }
+.kpi .delta.up { color: var(--productive); }
+.kpi .delta.down { color: var(--unproductive); }
+
+/* Stare live */
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.dot.active { background: var(--productive); }
+.dot.idle { background: #e0a800; }
+.dot.offline { background: var(--neutral); }
+.live-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.live-pill { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 5px 12px; font-size: .9rem; }
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+@media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } .app-shell { grid-template-columns: 1fr; } }
+.section-title { font-size: 1.05rem; margin: 0 0 12px; }
+.card-body { padding: 16px 18px; }
+
+/* Clasament cu sparkline */
+.lb-row { display: grid; grid-template-columns: 1.6rem 1fr auto 90px; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
+.lb-row:first-child { border-top: 0; }
+.lb-rank { color: var(--muted); font-weight: 600; text-align: center; }
+.lb-score { font-weight: 600; }
+.chart-box { position: relative; height: 240px; }
+.spark-box { position: relative; width: 90px; height: 28px; }
+
+/* Bara zilei */
+.daybar { display: flex; height: 26px; border-radius: 6px; overflow: hidden; border: 1px solid var(--border); }
+.daybar .seg { height: 100%; }
+.seg.productive { background: var(--productive); }
+.seg.unproductive { background: var(--unproductive); }
+.seg.neutral { background: var(--neutral); }
+.seg.idle { background: #e9edf3; }
+.theme-dark .seg.idle { background: #2a3444; }
+
+/* Harta pe ore */
+.heat td { width: 20px; height: 20px; text-align: center; font-size: .7rem; }
+.heat th { font-size: .72rem; color: var(--muted); font-weight: 500; padding: 2px 4px; }
+
+.btn-theme { background: var(--card); border: 1px solid var(--border); color: var(--text); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.table { color: var(--text); }
+.theme-dark .table { --bs-table-color: var(--text); }
+.theme-dark .form-control, .theme-dark .form-select { background: var(--card); color: var(--text); border-color: var(--border); }

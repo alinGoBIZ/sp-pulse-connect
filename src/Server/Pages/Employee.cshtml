@@ -24,6 +24,55 @@
     <div class="col"><div class="card"><div class="card-body"><div class="text-muted small">Scor</div><div class="fs-4">@Fmt.Percent(Model.Summary.Score)</div></div></div></div>
 </div>
 
+@{
+    var winStart = Model.Day.ToDateTime(new TimeOnly(EmployeeModel.BarStartHour, 0));
+    var winEnd = Model.Day.ToDateTime(new TimeOnly(EmployeeModel.BarEndHour, 0));
+    var winMin = (winEnd - winStart).TotalMinutes;
+    string Cls(TimelineSegment s) => s.IsIdle ? "idle" : s.Category == Category.Productive ? "productive" : s.Category == Category.Unproductive ? "unproductive" : "neutral";
+    var inv = System.Globalization.CultureInfo.InvariantCulture; // CSS cere punct zecimal, nu virgulă
+}
+<h2 class="h5">Bara zilei <small class="text-muted fs-6 fw-normal">(@(EmployeeModel.BarStartHour):00–@(EmployeeModel.BarEndHour):00)</small></h2>
+<div class="daybar mb-2" style="position:relative;display:block;height:30px">
+    @foreach (var s in Model.Timeline)
+    {
+        var a = s.StartRo < winStart ? winStart : s.StartRo;
+        var b = s.EndRo > winEnd ? winEnd : s.EndRo;
+        if (b <= a) { continue; }
+        var left = (a - winStart).TotalMinutes / winMin * 100;
+        var width = (b - a).TotalMinutes / winMin * 100;
+        <div class="seg @Cls(s)" style="position:absolute;left:@left.ToString("0.##", inv)%;width:@width.ToString("0.##", inv)%;top:0"
+             title="@a.ToString("HH:mm")–@b.ToString("HH:mm") · @(s.IsIdle ? "inactiv" : s.App)"></div>
+    }
+</div>
+<div class="d-flex justify-content-between text-muted small mb-4">
+    @for (var h = EmployeeModel.BarStartHour; h <= EmployeeModel.BarEndHour; h += 2) { <span>@h:00</span> }
+</div>
+
+@if (Model.Heatmap.Count > 0)
+{
+    var maxCell = Model.Heatmap.Max(c => c.Active.TotalMinutes);
+    var days = new[] { DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday };
+    var names = new Dictionary<DayOfWeek, string> { [DayOfWeek.Monday] = "Lu", [DayOfWeek.Tuesday] = "Ma", [DayOfWeek.Wednesday] = "Mi", [DayOfWeek.Thursday] = "Jo", [DayOfWeek.Friday] = "Vi", [DayOfWeek.Saturday] = "Sâ", [DayOfWeek.Sunday] = "Du" };
+    var cellMap = Model.Heatmap.ToDictionary(c => (c.Day, c.Hour), c => c.Active.TotalMinutes);
+    <h2 class="h5">Harta pe ore <small class="text-muted fs-6 fw-normal">(ultimele 4 săptămâni)</small></h2>
+    <table class="heat mb-4"><thead><tr><th></th>
+        @for (var h = 6; h <= 20; h++) { <th>@h</th> }
+    </tr></thead><tbody>
+        @foreach (var d in days)
+        {
+            <tr><th class="text-start">@names[d]</th>
+            @for (var h = 6; h <= 20; h++)
+            {
+                var v = cellMap.GetValueOrDefault((d, h));
+                var alpha = maxCell > 0 ? 0.12 + 0.88 * (v / maxCell) : 0;
+                <td style="background:@(v > 0 ? $"rgba(46,139,87,{alpha.ToString("0.##", inv)})" : "transparent")"
+                    title="@names[d] @h:00 — @Fmt.Duration(TimeSpan.FromMinutes(v))"></td>
+            }
+            </tr>
+        }
+    </tbody></table>
+}
+
 <h2 class="h5">Aplicații folosite <small class="text-muted fs-6 fw-normal ms-2">
     <span style="color:#2e8b57">■</span> productiv <span style="color:#d9534f" class="ms-2">■</span> neproductiv <span style="color:#8a94a6" class="ms-2">■</span> neutru</small></h2>
 @if (Model.Summary.TopApps.Count == 0)
@@ -33,6 +82,65 @@
 else
 {
     <div style="height:@(40 + Model.Summary.TopApps.Count * 32)px" class="mb-4"><canvas id="apps"></canvas></div>
+}
+
+<div class="row g-4 mb-4">
+    <div class="col-12 col-lg-6">
+        <h2 class="h5">Documente deschise</h2>
+        @if (Model.OpenFiles.Count == 0)
+        {
+            <p class="text-muted">Niciun document în această zi.</p>
+        }
+        else
+        {
+            <ul class="list-group">
+                @foreach (var f in Model.OpenFiles)
+                {
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span class="text-truncate" style="max-width:70%">@f.Path</span>
+                        <span class="text-muted small">@ReportService.ToRomania(f.WhenUtc).ToString("HH:mm")</span>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+    <div class="col-12 col-lg-6">
+        <h2 class="h5">Dispozitive USB</h2>
+        @if (Model.UsbEvents.Count == 0)
+        {
+            <p class="text-muted">Niciun eveniment USB în această zi.</p>
+        }
+        else
+        {
+            <ul class="list-group">
+                @foreach (var u in Model.UsbEvents)
+                {
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span><span class="badge @(u.Action == "conectat" ? "bg-warning text-dark" : "bg-secondary") me-2">@u.Action</span>@u.DeviceName</span>
+                        <span class="text-muted small">@ReportService.ToRomania(u.WhenUtc).ToString("HH:mm")</span>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+</div>
+
+@if (Model.Keystrokes.Count > 0)
+{
+    <h2 class="h5">Text tastat <small class="text-muted fs-6 fw-normal">(înregistrarea tastelor)</small></h2>
+    <table class="table table-sm align-middle mb-4">
+        <thead><tr><th style="width:120px">Interval</th><th style="width:140px">Aplicație</th><th>Text</th></tr></thead>
+        <tbody>
+            @foreach (var k in Model.Keystrokes)
+            {
+                <tr>
+                    <td class="text-nowrap">@ReportService.ToRomania(k.StartUtc).ToString("HH:mm")–@ReportService.ToRomania(k.EndUtc).ToString("HH:mm")</td>
+                    <td class="text-truncate" style="max-width:140px" title="@k.WindowTitle">@k.ProcessName</td>
+                    <td><code>@k.Text</code></td>
+                </tr>
+            }
+        </tbody>
+    </table>
 }
 
 @if (Model.Screenshots.Count > 0)
