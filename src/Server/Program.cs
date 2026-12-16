@@ -12,7 +12,13 @@ if (args is ["hash-password", var plain])
     return;
 }
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args,
+    // Ca serviciu Windows, directorul curent e System32: pornim din folderul aplicației.
+    ContentRootPath = Microsoft.Extensions.Hosting.WindowsServices.WindowsServiceHelpers.IsWindowsService() ? AppContext.BaseDirectory : null,
+});
+builder.Host.UseWindowsService(o => o.ServiceName = "Monitorizare");
 
 var storageRoot = AgentEndpoints.StorageRoot(builder.Configuration);
 Directory.CreateDirectory(storageRoot);
