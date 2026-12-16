@@ -4,19 +4,19 @@
 #
 # Repo PUBLIC (fără token):
 #   curl -fsSL https://raw.githubusercontent.com/OWNER/REPO/main/deploy/bootstrap-vps.sh \
-#     | sudo bash -s -- --repo OWNER/REPO --domain monitorizare.exemplu.ro
+#     | sudo bash -s -- --repo OWNER/REPO --domain pulse.exemplu.ro
 #
 # Repo PRIVAT (token read-only pe repo):
 #   curl -fsSL -H "Authorization: Bearer $TOKEN" \
 #     https://api.github.com/repos/OWNER/REPO/contents/deploy/bootstrap-vps.sh \
 #     -H "Accept: application/vnd.github.raw" \
-#     | sudo bash -s -- --repo OWNER/REPO --token "$TOKEN" --domain monitorizare.exemplu.ro
+#     | sudo bash -s -- --repo OWNER/REPO --token "$TOKEN" --domain pulse.exemplu.ro
 set -euo pipefail
 
 REPO=""
 VERSION="latest"
 TOKEN=""
-ASSET="monitorizare-server-linux-x64.tar.gz"
+ASSET="sp-pulse-connect-server-linux-x64.tar.gz"
 PASSTHRU=()
 
 while [[ $# -gt 0 ]]; do

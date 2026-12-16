@@ -1,0 +1,27 @@
+# Serviciu systemd pentru serverul SP Pulse Connect (Ubuntu Server).
+# Copiați în /etc/systemd/system/sp-pulse-connect.service, apoi:
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now sp-pulse-connect
+# Log: journalctl -u sp-pulse-connect -f
+
+[Unit]
+Description=SP Pulse Connect - server panou
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/sp-pulse-connect
+ExecStart=/opt/sp-pulse-connect/Server
+Restart=always
+RestartSec=5
+User=sp-pulse-connect
+Group=sp-pulse-connect
+Environment=ASPNETCORE_ENVIRONMENT=Production
+# Datele (baza + capturi) stau în Storage:Root din appsettings.json (ex. /var/lib/sp-pulse-connect).
+# Întărire minimă:
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

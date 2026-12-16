@@ -13,7 +13,7 @@ static class Program
         var settings = AgentSettings.Load(out var error);
         if (settings is null)
         {
-            MessageBox.Show(error, "Monitorizare", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(error, "SP Pulse Connect", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return;
         }
 

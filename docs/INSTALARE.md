@@ -1,4 +1,4 @@
-# Instalare — Monitorizare activitate
+# Instalare — SP Pulse Connect
 
 Aplicația are două părți:
 
@@ -35,22 +35,22 @@ Pe un VPS cu **Ubuntu Server 24.04 LTS**, în spatele unui reverse-proxy **Caddy
 2. Copiați folderul pe VPS, de ex. cu `scp`:
 
    ```powershell
-   scp -r .\publish\Server-linux user@vps:/tmp/monitorizare
+   scp -r .\publish\Server-linux user@vps:/tmp/sp-pulse-connect
    ```
 
 3. Pe VPS, rulați instalatorul unic (ca root), cu domeniul vostru:
 
    ```bash
-   cd /tmp/monitorizare && chmod +x install-on-vps.sh
-   sudo ./install-on-vps.sh --domain monitorizare.exemplu.ro
+   cd /tmp/sp-pulse-connect && chmod +x install-on-vps.sh
+   sudo ./install-on-vps.sh --domain pulse.exemplu.ro
    ```
 
-   Vă cere parola de administrator, apoi face tot: utilizator de sistem, folderele în `/opt/monitorizare` + `/var/lib/monitorizare`, `appsettings.Production.json`, serviciul systemd (pornit și activat la boot), instalarea și configurarea Caddy (HTTPS), regulile ufw. Parola o puteți da și neinteractiv cu `--password '...'`. Scriptul e sigur de re-rulat (actualizează binarul și repornește).
-4. Deschideți `https://monitorizare.exemplu.ro` și autentificați-vă.
+   Vă cere parola de administrator, apoi face tot: utilizator de sistem, folderele în `/opt/sp-pulse-connect` + `/var/lib/sp-pulse-connect`, `appsettings.Production.json`, serviciul systemd (pornit și activat la boot), instalarea și configurarea Caddy (HTTPS), regulile ufw. Parola o puteți da și neinteractiv cu `--password '...'`. Scriptul e sigur de re-rulat (actualizează binarul și repornește).
+4. Deschideți `https://pulse.exemplu.ro` și autentificați-vă.
 
-În agent (`install-agent.ps1`), folosiți `https://monitorizare.exemplu.ro` ca server — **fără port** (443 e implicit pentru HTTPS).
+În agent (`install-agent.ps1`), folosiți `https://pulse.exemplu.ro` ca server — **fără port** (443 e implicit pentru HTTPS).
 
-> **Actualizarea serverului** mai târziu: re-publicați (`publish-server-linux.ps1`), copiați folderul pe VPS și rulați din nou `install-on-vps.sh` cu același domeniu. Datele din `/var/lib/monitorizare` rămân neatinse.
+> **Actualizarea serverului** mai târziu: re-publicați (`publish-server-linux.ps1`), copiați folderul pe VPS și rulați din nou `install-on-vps.sh` cu același domeniu. Datele din `/var/lib/sp-pulse-connect` rămân neatinse.
 
 #### Instalare într-o singură comandă (din GitHub Release)
 
@@ -71,7 +71,7 @@ Scriptul construiește pachetul Linux, îl arhivează și îl urcă în Release-
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/OWNER/REPO/master/deploy/bootstrap-vps.sh \
-  | sudo bash -s -- --repo OWNER/REPO --domain monitorizare.exemplu.ro
+  | sudo bash -s -- --repo OWNER/REPO --domain pulse.exemplu.ro
 ```
 
 Dacă repo-ul e **privat**, creați un token fin (GitHub → Settings → Developer settings → Fine-grained tokens, doar *Contents: Read-only* pe acest repo) și folosiți-l atât la descărcarea scriptului, cât și la asset:
@@ -80,34 +80,34 @@ Dacă repo-ul e **privat**, creați un token fin (GitHub → Settings → Develo
 TOKEN=github_pat_...
 curl -fsSL -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github.raw" \
   https://api.github.com/repos/OWNER/REPO/contents/deploy/bootstrap-vps.sh \
-  | sudo bash -s -- --repo OWNER/REPO --token "$TOKEN" --domain monitorizare.exemplu.ro
+  | sudo bash -s -- --repo OWNER/REPO --token "$TOKEN" --domain pulse.exemplu.ro
 ```
 
 Bootstrap-ul descarcă pachetul din Release, îl dezarhivează și rulează `install-on-vps.sh` (același instalator). Pentru o versiune anume adăugați `--version v1.1.0` (implicit `latest`). La actualizări: publicați un Release nou și rulați din nou aceeași comandă pe VPS.
 
 ### Varianta Windows
 
-1. Copiați `publish\Server` pe calculatorul-server, de ex. în `C:\Monitorizare`.
+1. Copiați `publish\Server` pe calculatorul-server, de ex. în `C:\SPPulseConnect`.
 2. Alegeți parola de administrator și generați-i hash-ul:
 
    ```powershell
-   C:\Monitorizare\Server.exe hash-password "parola-voastra"
+   C:\SPPulseConnect\Server.exe hash-password "parola-voastra"
    ```
 
-3. Puneți utilizatorul și hash-ul în `C:\Monitorizare\appsettings.json`:
+3. Puneți utilizatorul și hash-ul în `C:\SPPulseConnect\appsettings.json`:
 
    ```json
    "Admin": { "User": "admin", "PasswordHash": "<hash-ul afișat>" },
-   "Storage": { "Root": "C:\\Monitorizare\\data" },
+   "Storage": { "Root": "C:\\SPPulseConnect\\data" },
    "Urls": "http://0.0.0.0:5080"
    ```
 
 4. Permiteți portul în firewall și instalați serverul ca serviciu Windows (PowerShell ca Administrator):
 
    ```powershell
-   New-NetFirewallRule -DisplayName "Monitorizare" -Direction Inbound -Protocol TCP -LocalPort 5080 -Action Allow
-   sc.exe create Monitorizare binPath= "C:\Monitorizare\Server.exe" start= auto
-   sc.exe start Monitorizare
+   New-NetFirewallRule -DisplayName "SP Pulse Connect" -Direction Inbound -Protocol TCP -LocalPort 5080 -Action Allow
+   sc.exe create SPPulseConnect binPath= "C:\SPPulseConnect\Server.exe" start= auto
+   sc.exe start SPPulseConnect
    ```
 
 5. Deschideți `http://<calculator-server>:5080` și autentificați-vă.
@@ -115,7 +115,7 @@ Bootstrap-ul descarcă pachetul din Release, îl dezarhivează și rulează `ins
 > **HTTPS:** în rețeaua internă HTTP e acceptabil pentru început, dar tokenurile agenților și parola circulă necriptat.
 > Pentru acces din afara biroului folosiți obligatoriu HTTPS (un certificat pe server sau un reverse proxy).
 
-Datele (baza `monitorizare.db` și capturile) stau în folderul din `Storage:Root`. Faceți backup periodic la el.
+Datele (baza `sp-pulse-connect.db` și capturile) stau în folderul din `Storage:Root`. Faceți backup periodic la el.
 
 ## 3. Pentru fiecare angajat (înscriere prin cod secret)
 
@@ -130,7 +130,7 @@ Agentul se **înscrie singur** cu un cod secret și își descarcă singur ultim
    .\install-agent.ps1 -Server http://<calculator-server>:5080 -Secret <codul din Setări>
    ```
 
-   Scriptul se înscrie (primește un token), descarcă ultima versiune, o instalează în `%LOCALAPPDATA%\Monitorizare\app`, scrie `agent.json`, pornește agentul și îl setează să pornească la logare (`HKCU\...\Run`). Fără drepturi de administrator, fără elevare.
+   Scriptul se înscrie (primește un token), descarcă ultima versiune, o instalează în `%LOCALAPPDATA%\SPPulseConnect\app`, scrie `agent.json`, pornește agentul și îl setează să pornească la logare (`HKCU\...\Run`). Fără drepturi de administrator, fără elevare.
 5. În panou, angajatul apare automat ca **NEINFORMAT**. Apăsați **Informat** doar după ce a semnat informarea — până atunci serverul îi refuză datele.
 
 Angajatul vede iconița în bara de lângă ceas. Cu dublu-clic deschide „Ce se colectează despre mine”; fereastra arată și versiunea agentului.

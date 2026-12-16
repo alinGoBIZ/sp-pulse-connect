@@ -3,7 +3,7 @@
 # Caddy obține și reînnoiește singur certificatul Let's Encrypt și redirecționează HTTP->HTTPS.
 # Necesită ca domeniul să indice (A/AAAA) spre IP-ul VPS-ului, iar porturile 80 și 443 să fie deschise.
 
-monitorizare.exemplu.ro {
+pulse.exemplu.ro {
     encode zstd gzip
     reverse_proxy 127.0.0.1:5080
     # Limita de upload trebuie să acopere pachetele de agent (~100 MB).

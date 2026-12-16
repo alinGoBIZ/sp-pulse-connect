@@ -17,9 +17,9 @@ public sealed class TrayApp : ApplicationContext
 
     public static string StatusText(UploadStatus s) => s switch
     {
-        UploadStatus.Ok => "Monitorizare activă",
-        UploadStatus.Offline => "Monitorizare activă — server indisponibil, datele se păstrează local",
-        UploadStatus.NotAuthorized => "Monitorizare inactivă — contactați managerul",
+        UploadStatus.Ok => "SP Pulse Connect — activ",
+        UploadStatus.Offline => "SP Pulse Connect — activ, server indisponibil, datele se păstrează local",
+        UploadStatus.NotAuthorized => "SP Pulse Connect — inactiv, contactați managerul",
         _ => "",
     };
 
@@ -70,10 +70,10 @@ public sealed class TrayApp : ApplicationContext
         var menu = new ContextMenuStrip();
         menu.Items.Add("Ce se colectează despre mine", null, (_, _) => ShowMyData());
         menu.Items.Add("Despre", null, (_, _) => MessageBox.Show(
-            "Agent de monitorizare a activității.\n\nÎnregistrează aplicația și fereastra activă, perioadele de inactivitate, " +
+            "SP Pulse Connect — agent de monitorizare a activității.\n\nÎnregistrează aplicația și fereastra activă, perioadele de inactivitate, " +
             "numele documentelor deschise (din titlul ferestrei) și conectarea/deconectarea stick-urilor USB. " +
             "Nu citește conținutul fișierelor și nici al mesajelor.\n\nVersiune: " + VersionInfo.Current + "\nServer: " + settings.ServerUrl,
-            "Despre", MessageBoxButtons.OK, MessageBoxIcon.Information));
+            "Despre SP Pulse Connect", MessageBoxButtons.OK, MessageBoxIcon.Information));
 
         _icon = new NotifyIcon
         {
@@ -101,7 +101,7 @@ public sealed class TrayApp : ApplicationContext
         _configTimer.Start();
         _ = RefreshConfigAsync();
 
-        _icon.ShowBalloonTip(5000, "Monitorizare activă",
+        _icon.ShowBalloonTip(5000, "SP Pulse Connect",
             "Se înregistrează aplicația activă și perioadele de inactivitate. Dublu-clic pe iconiță pentru detalii.", ToolTipIcon.Info);
 
         // Abia acum — după ce iconița, temporizatoarele și prima configurare au pornit cu succes — scriem

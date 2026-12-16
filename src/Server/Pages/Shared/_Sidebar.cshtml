@@ -3,7 +3,7 @@
     string Active(string p) => (path == p.TrimEnd('/').ToLowerInvariant() ? "active" : "");
 }
 <nav class="sidebar">
-    <a class="brand" asp-page="/Index">Monitorizare</a>
+    <a class="brand" asp-page="/Index">SP Pulse Connect</a>
     <a class="nav-link @Active("")" asp-page="/Index">Panou</a>
     <a class="nav-link @Active("/employees")" asp-page="/Employees">Angajați</a>
     <a class="nav-link @Active("/departments")" asp-page="/Departments">Departamente</a>

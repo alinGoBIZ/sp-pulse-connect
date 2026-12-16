@@ -30,7 +30,7 @@ $auth = @{ Authorization = "Bearer $token" }
 $manifest = Invoke-RestMethod -Uri "$Server/api/agent/update/manifest" -Headers $auth
 if (-not $manifest.version) { throw "Serverul nu are nicio versiune de agent publicată. Publicați una în panou (Actualizări)." }
 
-$dest = Join-Path $env:LOCALAPPDATA 'Monitorizare\app'
+$dest = Join-Path $env:LOCALAPPDATA 'SPPulseConnect\app'
 New-Item -ItemType Directory -Force $dest | Out-Null
 $tmpZip = Join-Path $env:TEMP "agent-$($manifest.version).zip"
 Invoke-WebRequest -Uri "$Server/api/agent/update/package?version=$($manifest.version)" -Headers $auth -OutFile $tmpZip
@@ -46,7 +46,7 @@ Remove-Item $tmpZip -Force
 # 5. Pornire automată la logare — per-utilizator, fără elevare (HKCU\...\Run).
 $exe = Join-Path $dest 'Agent.exe'
 New-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' `
-    -Name 'Monitorizare' -Value "`"$exe`"" -PropertyType String -Force | Out-Null
+    -Name 'SP Pulse Connect' -Value "`"$exe`"" -PropertyType String -Force | Out-Null
 
 # 6. Pornește agentul acum.
 Start-Process $exe -WorkingDirectory $dest

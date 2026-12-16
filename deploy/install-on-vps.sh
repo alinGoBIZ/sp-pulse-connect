@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Instalator unic pentru serverul Monitorizare pe Ubuntu Server.
+# Instalator unic pentru serverul SP Pulse Connect pe Ubuntu Server.
 # Rulați-l pe VPS, ca root, din folderul copiat (publish/Server-linux):
 #
-#   sudo ./install-on-vps.sh --domain monitorizare.exemplu.ro
+#   sudo ./install-on-vps.sh --domain pulse.exemplu.ro
 #
 # Face tot: utilizator de sistem, foldere, hash parolă admin, appsettings, serviciu systemd,
 # Caddy (TLS + reverse proxy, certificat Let's Encrypt automat) și regulile de firewall ufw.
@@ -12,9 +12,9 @@ set -euo pipefail
 DOMAIN=""
 ADMIN_USER="admin"
 PASSWORD=""
-DEST="/opt/monitorizare"
-DATA="/var/lib/monitorizare"
-SVC_USER="monitorizare"
+DEST="/opt/sp-pulse-connect"
+DATA="/var/lib/sp-pulse-connect"
+SVC_USER="sp-pulse-connect"
 PORT="5080"
 
 while [[ $# -gt 0 ]]; do
@@ -46,7 +46,7 @@ id "$SVC_USER" &>/dev/null || useradd --system --home "$DEST" --shell /usr/sbin/
 mkdir -p "$DEST" "$DATA"
 
 echo ">> Copiere fișiere server în $DEST..."
-systemctl stop monitorizare 2>/dev/null || true
+systemctl stop sp-pulse-connect 2>/dev/null || true
 if [[ "$SRC" != "$DEST" ]]; then
   cp -r "$SRC/." "$DEST/"
 fi
@@ -68,9 +68,9 @@ chmod 600 "$DEST/appsettings.Production.json"
 chown -R "$SVC_USER:$SVC_USER" "$DEST" "$DATA"
 
 echo ">> Serviciu systemd..."
-cat > /etc/systemd/system/monitorizare.service <<UNIT
+cat > /etc/systemd/system/sp-pulse-connect.service <<UNIT
 [Unit]
-Description=Monitorizare - server panou
+Description=SP Pulse Connect - server panou
 After=network.target
 
 [Service]
@@ -90,7 +90,7 @@ PrivateTmp=true
 WantedBy=multi-user.target
 UNIT
 systemctl daemon-reload
-systemctl enable --now monitorizare
+systemctl enable --now sp-pulse-connect
 
 echo ">> Caddy (TLS + reverse proxy)..."
 if ! command -v caddy &>/dev/null; then
@@ -124,8 +124,8 @@ Gata. Serverul rulează ca serviciu, în spatele Caddy (HTTPS).
 
   Panou:   https://$DOMAIN
   Admin:   $ADMIN_USER
-  Log:     journalctl -u monitorizare -f
-  Date:    $DATA   (faceți backup aici: monitorizare.db + capturi)
+  Log:     journalctl -u sp-pulse-connect -f
+  Date:    $DATA   (faceți backup aici: sp-pulse-connect.db + capturi)
 
 Verificați:
   - DNS: $DOMAIN -> IP-ul acestui VPS (înregistrare A/AAAA)

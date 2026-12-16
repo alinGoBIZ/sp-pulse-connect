@@ -20,12 +20,12 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
     // Ca serviciu Windows, directorul curent e System32: pornim din folderul aplicației.
     ContentRootPath = Microsoft.Extensions.Hosting.WindowsServices.WindowsServiceHelpers.IsWindowsService() ? AppContext.BaseDirectory : null,
 });
-builder.Host.UseWindowsService(o => o.ServiceName = "Monitorizare");
+builder.Host.UseWindowsService(o => o.ServiceName = "SPPulseConnect");
 
 var storageRoot = AgentEndpoints.StorageRoot(builder.Configuration);
 Directory.CreateDirectory(storageRoot);
 builder.Services.AddDbContext<AppDb>(o => o.UseSqlite(
-    builder.Configuration.GetConnectionString("Db") ?? $"Data Source={Path.Combine(storageRoot, "monitorizare.db")}"));
+    builder.Configuration.GetConnectionString("Db") ?? $"Data Source={Path.Combine(storageRoot, "sp-pulse-connect.db")}"));
 
 builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<DashboardService>();
