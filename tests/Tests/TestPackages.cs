@@ -11,6 +11,9 @@ public static class TestPackages
 {
     private static readonly (string Pub, string Priv) Keys = PackageSigning.GenerateKeyPairPem();
 
+    /// <summary>Cheia publică de test (TestServer o injectează în UpdateService ca să accepte pachetele semnate aici).</summary>
+    public static string PublicPem => Keys.Pub;
+
     public static (byte[] Zip, UpdateManifestDto Manifest) Signed(string version)
     {
         var zip = Encoding.UTF8.GetBytes("pkg-" + version);

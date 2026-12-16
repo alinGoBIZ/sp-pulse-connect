@@ -1,0 +1,59 @@
+@page
+@model UpdatesModel
+@{
+    ViewData["Title"] = "Actualizări";
+    string Dt(DateTime u) => Monitorizare.Server.Reports.ReportService.ToRomania(u).ToString("dd.MM.yyyy HH:mm");
+}
+
+@if (!string.IsNullOrEmpty(Model.Msg))
+{
+    <div class="alert @(Model.Msg.StartsWith("Eroare") ? "alert-danger" : "alert-success")">@Model.Msg</div>
+}
+
+<div class="card mb-4" style="max-width:640px"><div class="card-body">
+    <h2 class="h6">Publică o versiune nouă</h2>
+    <p class="text-muted small">Încarcă pachetul semnat (<code>agent-&lt;versiune&gt;.zip</code>) și manifestul (<code>agent-&lt;versiune&gt;.manifest.json</code>) produse de <code>publish.ps1</code>. Serverul verifică hash-ul și semnătura și refuză o versiune care nu e mai nouă.</p>
+    <form method="post" enctype="multipart/form-data" class="vstack gap-2">
+        <div>
+            <label class="form-label" for="zip">Pachet (.zip)</label>
+            <input class="form-control" type="file" id="zip" name="zip" accept=".zip" required />
+        </div>
+        <div>
+            <label class="form-label" for="manifest">Manifest (.json)</label>
+            <input class="form-control" type="file" id="manifest" name="manifest" accept=".json" required />
+        </div>
+        <div><button class="btn btn-primary" type="submit">Publică</button></div>
+    </form>
+</div></div>
+
+<h2 class="h6">Versiuni publicate</h2>
+<table class="table align-middle" style="max-width:640px">
+    <thead><tr><th>Versiune</th><th>Încărcată</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var p in Model.Packages)
+        {
+            <tr>
+                <td>@p.Version @(p.Version == Model.LatestVersion ? Html.Raw("<span class=\"badge bg-success\">latest</span>") : null)</td>
+                <td>@Dt(p.UploadedUtc)</td>
+                <td class="text-muted small font-monospace">@p.Sha256[..Math.Min(12, p.Sha256.Length)]…</td>
+            </tr>
+        }
+        @if (Model.Packages.Count == 0) { <tr><td colspan="3" class="text-muted">Nicio versiune publicată.</td></tr> }
+    </tbody>
+</table>
+
+<h2 class="h6 mt-4">Versiunea agenților</h2>
+<table class="table align-middle" style="max-width:640px">
+    <thead><tr><th>Angajat</th><th>Versiune agent</th><th>Ultima dată văzut</th></tr></thead>
+    <tbody>
+        @foreach (var e in Model.Agents)
+        {
+            <tr>
+                <td>@e.Name</td>
+                <td>@(string.IsNullOrEmpty(e.AgentVersion) ? "—" : e.AgentVersion)</td>
+                <td>@(e.LastSeenUtc is DateTime seen ? Dt(seen) : "—")</td>
+            </tr>
+        }
+        @if (Model.Agents.Count == 0) { <tr><td colspan="3" class="text-muted">Niciun angajat.</td></tr> }
+    </tbody>
+</table>
