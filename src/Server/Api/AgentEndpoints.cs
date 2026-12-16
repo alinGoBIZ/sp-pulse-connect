@@ -149,7 +149,7 @@ public static class AgentEndpoints
 
         g.MapGet("/update/manifest", async (HttpContext ctx, AppDb db, UpdateService updates) =>
         {
-            var (emp, error) = await AuthenticateAsync(ctx, db);
+            var (emp, error) = await AuthenticateAsync(ctx, db, requireInformed: false);
             if (emp is null) return error!;
             var latest = await updates.LatestAsync();
             return latest is null
@@ -159,7 +159,7 @@ public static class AgentEndpoints
 
         g.MapGet("/update/package", async (HttpContext ctx, AppDb db, string version) =>
         {
-            var (emp, error) = await AuthenticateAsync(ctx, db);
+            var (emp, error) = await AuthenticateAsync(ctx, db, requireInformed: false);
             if (emp is null) return error!;
             var pkg = await db.AgentPackages.FirstOrDefaultAsync(p => p.Version == version);
             if (pkg is null || !File.Exists(pkg.FilePath)) return Results.NotFound();
@@ -195,15 +195,17 @@ public static class AgentEndpoints
         return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(ba, bb);
     }
 
-    private static async Task<(Employee?, IResult?)> AuthenticateAsync(HttpContext ctx, AppDb db)
+    private static async Task<(Employee?, IResult?)> AuthenticateAsync(HttpContext ctx, AppDb db, bool requireInformed = true)
     {
         var header = ctx.Request.Headers.Authorization.ToString();
         if (!header.StartsWith("Bearer ", StringComparison.Ordinal)) return (null, Results.Unauthorized());
         var token = header["Bearer ".Length..].Trim();
         var emp = await db.Employees.SingleOrDefaultAsync(e => e.AgentToken == token);
         if (emp is null) return (null, Results.Unauthorized());
-        // GDPR: fără informarea angajatului nu se colectează nimic.
-        if (!emp.IsInformed) return (null, Results.StatusCode(StatusCodes.Status403Forbidden));
+        // GDPR: fără informarea angajatului nu se colectează nimic. Descărcarea unui pachet de
+        // actualizare (semnat) nu expune date, deci endpointurile de update trec requireInformed:false,
+        // ca install-agent.ps1 să poată instala pe un PC nou înainte de marcarea „Informat".
+        if (requireInformed && !emp.IsInformed) return (null, Results.StatusCode(StatusCodes.Status403Forbidden));
         // Agentul își raportează versiunea; se persistă la următorul SaveChanges al endpointului.
         var ver = ctx.Request.Headers["X-Agent-Version"].ToString();
         if (!string.IsNullOrWhiteSpace(ver)) emp.AgentVersion = Truncate(ver, 32);

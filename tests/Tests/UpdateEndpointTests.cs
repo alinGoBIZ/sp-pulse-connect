@@ -40,6 +40,26 @@ public class UpdateEndpointTests
     }
 
     [Fact]
+    public async Task UpdateEndpoints_UninformedAgent_NotForbidden()
+    {
+        // install-agent.ps1 cere manifestul + pachetul imediat după înscriere, cu agentul ÎNCĂ neinformat.
+        // Descărcarea unui pachet semnat nu expune date despre angajat, deci nu trebuie blocată de poarta GDPR.
+        using var s = new TestServer();
+        var e = s.AddEmployee("PC nou", informed: false);
+        var c = s.AgentClient(e.AgentToken);
+
+        var manifest = await c.GetAsync("/api/agent/update/manifest");
+        Assert.Equal(HttpStatusCode.NoContent, manifest.StatusCode); // fără pachet → 204, NU 403
+
+        var pkg = await c.GetAsync("/api/agent/update/package?version=9.9.9");
+        Assert.Equal(HttpStatusCode.NotFound, pkg.StatusCode); // versiune lipsă → 404, NU 403
+
+        // Colectarea de date rămâne interzisă până la informare (poarta GDPR e păstrată).
+        var cfg = await c.GetAsync("/api/agent/config");
+        Assert.Equal(HttpStatusCode.Forbidden, cfg.StatusCode);
+    }
+
+    [Fact]
     public async Task AgentVersionHeader_IsRecorded()
     {
         using var s = new TestServer();

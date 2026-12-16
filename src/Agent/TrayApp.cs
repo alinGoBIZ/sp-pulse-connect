@@ -54,8 +54,6 @@ public sealed class TrayApp : ApplicationContext
     public TrayApp(AgentSettings settings)
     {
         Directory.CreateDirectory(AgentSettings.DataDir);
-        // Markerul de pornire reușită (updaterul îl așteaptă după ce repornește agentul).
-        try { File.WriteAllText(_markerPath, VersionInfo.Current); } catch { /* best-effort */ }
         var updateHttp = new HttpClient { BaseAddress = new Uri(settings.ServerUrl), Timeout = TimeSpan.FromMinutes(5) };
         updateHttp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", settings.Token);
         updateHttp.DefaultRequestHeaders.Add("X-Agent-Version", VersionInfo.Current);
@@ -105,6 +103,11 @@ public sealed class TrayApp : ApplicationContext
 
         _icon.ShowBalloonTip(5000, "Monitorizare activă",
             "Se înregistrează aplicația activă și perioadele de inactivitate. Dublu-clic pe iconiță pentru detalii.", ToolTipIcon.Info);
+
+        // Abia acum — după ce iconița, temporizatoarele și prima configurare au pornit cu succes — scriem
+        // markerul de pornire reușită. Dacă inițializarea de mai sus ar fi aruncat, markerul NU există și
+        // updaterul revine la versiunea anterioară (rollback la inițializare parțială, nu doar la „nu pornește").
+        try { File.WriteAllText(_markerPath, VersionInfo.Current); } catch { /* best-effort */ }
     }
 
     private async Task FlushAsync()
