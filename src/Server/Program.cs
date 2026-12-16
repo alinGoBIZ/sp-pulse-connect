@@ -26,6 +26,7 @@ builder.Services.AddDbContext<AppDb>(o => o.UseSqlite(
     builder.Configuration.GetConnectionString("Db") ?? $"Data Source={Path.Combine(storageRoot, "monitorizare.db")}"));
 
 builder.Services.AddScoped<ReportService>();
+builder.Services.AddScoped<DashboardService>();
 if (!builder.Environment.IsEnvironment("Testing"))
     builder.Services.AddHostedService<RetentionJob>();
 
@@ -49,6 +50,7 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDb>();
     db.Database.EnsureCreated();
+    SchemaEnsurer.Ensure(db); // aduce o bază existentă la schema curentă (coloane/tabele noi)
     if (app.Environment.IsDevelopment() && args.Contains("--seed-demo")) DemoData.Seed(db);
 }
 

@@ -8,6 +8,9 @@ public class Employee
     /// <summary>Angajatul a fost informat (GDPR). Fără asta, serverul refuză datele lui.</summary>
     public bool IsInformed { get; set; }
     public DateTime? InformedAtUtc { get; set; }
+    /// <summary>Ultima dată când serverul a primit date de la agentul acestui angajat (pentru starea live).</summary>
+    public DateTime? LastSeenUtc { get; set; }
+    public int? DepartmentId { get; set; }
 }
 
 public class ActivitySession

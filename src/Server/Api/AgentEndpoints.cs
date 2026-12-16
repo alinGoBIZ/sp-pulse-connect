@@ -40,6 +40,7 @@ public static class AgentEndpoints
                 });
                 added++;
             }
+            emp.LastSeenUtc = DateTime.UtcNow; // stare live: agentul tocmai a trimis date
             await db.SaveChangesAsync();
             return Results.Ok(new { accepted = added });
         });
