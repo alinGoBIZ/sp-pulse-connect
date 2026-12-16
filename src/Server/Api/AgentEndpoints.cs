@@ -133,6 +133,20 @@ public static class AgentEndpoints
             return Results.Ok(new AgentConfigDto(s.ScreenshotsEnabled, s.ScreenshotIntervalMinutes, s.IdleThresholdSeconds, s.KeystrokesEnabled));
         });
 
+        g.MapPost("/enroll", async (EnrollRequestDto req, AppDb db, ILoggerFactory lf) =>
+        {
+            var secret = (await db.Settings.SingleAsync()).EnrollmentSecret;
+            if (string.IsNullOrEmpty(secret) || !FixedEquals(secret, req.Secret))
+                return Results.StatusCode(StatusCodes.Status403Forbidden);
+
+            var name = string.IsNullOrWhiteSpace(req.MachineName) ? "PC nou" : Truncate(req.MachineName, 128);
+            var emp = new Employee { Name = name, IsInformed = false, AgentToken = Guid.NewGuid().ToString("N") };
+            db.Employees.Add(emp);
+            await db.SaveChangesAsync();
+            lf.CreateLogger("Enroll").LogInformation("Înscriere agent nou: {Name} (neinformat)", name);
+            return Results.Ok(new EnrollResponseDto(emp.AgentToken));
+        });
+
         g.MapGet("/update/manifest", async (HttpContext ctx, AppDb db, UpdateService updates) =>
         {
             var (emp, error) = await AuthenticateAsync(ctx, db);
@@ -172,6 +186,14 @@ public static class AgentEndpoints
     }
 
     public static string StorageRoot(IConfiguration cfg) => cfg["Storage:Root"] ?? "data";
+
+    /// <summary>Comparație în timp constant a două secrete (evită scurgeri prin timing).</summary>
+    private static bool FixedEquals(string a, string b)
+    {
+        var ba = System.Text.Encoding.UTF8.GetBytes(a);
+        var bb = System.Text.Encoding.UTF8.GetBytes(b);
+        return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(ba, bb);
+    }
 
     private static async Task<(Employee?, IResult?)> AuthenticateAsync(HttpContext ctx, AppDb db)
     {

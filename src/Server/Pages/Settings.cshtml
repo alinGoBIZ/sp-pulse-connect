@@ -62,6 +62,14 @@
         }
     </div>
 
+    <hr class="my-4" />
+    <h2 class="h6">Înscrierea PC-urilor noi</h2>
+    <div class="mb-2" style="max-width:420px">
+        <label class="form-label" asp-for="EnrollmentSecret">Cod secret de înscriere</label>
+        <input class="form-control" asp-for="EnrollmentSecret" autocomplete="off" />
+        <div class="form-text">Gol = înscriere dezactivată. Bootstrapper-ul <code>install-agent.ps1</code> folosește acest cod ca să înscrie un PC nou. Schimbă-l oricând pentru a-l roti; agenții deja înscriși nu sunt afectați.</div>
+    </div>
+
     <p class="text-muted small">Datele mai vechi de 90 de zile se șterg automat.</p>
     <button class="btn btn-primary" type="submit">Salvează</button>
 </form>

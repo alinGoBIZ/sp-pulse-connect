@@ -112,6 +112,8 @@ public class Settings
     public int IdleThresholdSeconds { get; set; } = 300;
     /// <summary>Înregistrarea tastelor. Oprită implicit; necesită aprobare juridică (vezi INSTALARE.md).</summary>
     public bool KeystrokesEnabled { get; set; } = false;
+    /// <summary>Cod secret pentru înscrierea PC-urilor noi; gol = înscriere dezactivată. Rotabil.</summary>
+    public string EnrollmentSecret { get; set; } = "";
 }
 
 /// <summary>O versiune publicată a agentului (pachet semnat), folosită pentru auto-actualizare.</summary>
