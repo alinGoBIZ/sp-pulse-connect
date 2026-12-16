@@ -46,6 +46,21 @@ public class TestServer : WebApplicationFactory<Program>
         return e;
     });
 
+    /// <summary>Client autentificat ca managerul admin de test.</summary>
+    public async Task<HttpClient> LoggedInAsync()
+    {
+        var c = CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var token = TokenFrom(await c.GetStringAsync("/Login"));
+        await c.PostAsync("/Login", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["UserName"] = "admin", ["Password"] = "parola-test", ["__RequestVerificationToken"] = token,
+        }));
+        return c;
+    }
+
+    public static string TokenFrom(string html) =>
+        System.Text.RegularExpressions.Regex.Match(html, "name=\"__RequestVerificationToken\" type=\"hidden\" value=\"([^\"]+)\"").Groups[1].Value;
+
     public HttpClient AgentClient(string token)
     {
         var c = CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });

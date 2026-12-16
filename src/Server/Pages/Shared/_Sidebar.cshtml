@@ -1,0 +1,22 @@
+@{
+    var path = (Context.Request.Path.Value ?? "/").TrimEnd('/').ToLowerInvariant();
+    string Active(string p) => (path == p.TrimEnd('/').ToLowerInvariant() ? "active" : "");
+}
+<nav class="sidebar">
+    <a class="brand" asp-page="/Index">Monitorizare</a>
+    <a class="nav-link @Active("")" asp-page="/Index">Panou</a>
+    <a class="nav-link @Active("/employees")" asp-page="/Employees">Angajați</a>
+    <a class="nav-link @Active("/departments")" asp-page="/Departments">Departamente</a>
+    <a class="nav-link @Active("/alerts")" asp-page="/Alerts">
+        Alerte
+        @if ((ViewData["AlertCount"] as int?) is int n && n > 0)
+        {
+            <span class="badge bg-danger badge-alert">@n</span>
+        }
+    </a>
+    <a class="nav-link @Active("/categories")" asp-page="/Categories">Categorii aplicații</a>
+    <a class="nav-link @Active("/settings")" asp-page="/Settings">Setări</a>
+    <form method="post" asp-page="/Login" asp-page-handler="Logout" class="px-3 mt-3">
+        <button class="btn btn-sm btn-outline-light w-100" type="submit">Ieșire</button>
+    </form>
+</nav>

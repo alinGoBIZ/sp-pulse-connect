@@ -1,39 +1,45 @@
 ﻿<!DOCTYPE html>
+@{
+    var dark = Context.Request.Cookies["theme"] == "dark";
+    var auth = User.Identity?.IsAuthenticated == true;
+}
 <html lang="ro">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - Monitorizare</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
 </head>
-<body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-light bg-white border-bottom mb-3">
-            <div class="container">
-                <a class="navbar-brand fw-semibold" asp-page="/Index">Monitorizare</a>
-                @if (User.Identity?.IsAuthenticated == true)
-                {
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item"><a class="nav-link" asp-page="/Index">Astăzi</a></li>
-                        <li class="nav-item"><a class="nav-link" asp-page="/Employees">Angajați</a></li>
-                        <li class="nav-item"><a class="nav-link" asp-page="/Categories">Categorii aplicații</a></li>
-                        <li class="nav-item"><a class="nav-link" asp-page="/Settings">Setări</a></li>
-                    </ul>
-                    <form method="post" asp-page="/Login" asp-page-handler="Logout">
-                        <button class="btn btn-link nav-link" type="submit">Ieșire</button>
-                    </form>
-                }
+<body class="@(dark ? "theme-dark" : "")">
+    @if (auth)
+    {
+        <div class="app-shell">
+            <partial name="_Sidebar" />
+            <div class="app-main">
+                <div class="topbar">
+                    <h1>@ViewData["Title"]</h1>
+                    <button type="button" class="btn-theme" onclick="toggleTheme()">@(dark ? "☀ Luminos" : "🌙 Întunecat")</button>
+                </div>
+                @RenderBody()
             </div>
-        </nav>
-    </header>
-    <div class="container">
-        <main role="main" class="pb-3">
-            @RenderBody()
-        </main>
-    </div>
+        </div>
+    }
+    else
+    {
+        <div class="container">
+            <main role="main" class="pb-3">@RenderBody()</main>
+        </div>
+    }
 
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function toggleTheme() {
+            var dark = document.body.classList.toggle('theme-dark');
+            document.cookie = 'theme=' + (dark ? 'dark' : 'light') + ';path=/;max-age=31536000';
+            location.reload();
+        }
+    </script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
