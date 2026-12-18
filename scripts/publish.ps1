@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
   Construiește versiunile de instalare: publish\Server (serverul + panoul) și publish\Agent (Agent.exe, un singur fișier).
 
@@ -14,10 +14,11 @@
 param(
     [string]$Output = (Join-Path $PSScriptRoot '..\publish'),
     [string]$CertThumbprint,
-    [string]$Version = '1.0.0',
+    [string]$Version = '1.1.0',
     [string]$SignKey = (Join-Path $PSScriptRoot '..\keys\agent-signing.key')
 )
 $ErrorActionPreference = 'Stop'
+if ([version]$Version -lt [version]'1.1.0') { throw 'Versiunea agentului trebuie să fie cel puțin 1.1.0.' }
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
 $Output = [IO.Path]::GetFullPath($Output)
 
@@ -71,3 +72,4 @@ if ($CertThumbprint) {
 }
 
 Write-Host "Gata: $Output" -ForegroundColor Green
+

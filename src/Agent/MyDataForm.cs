@@ -5,10 +5,8 @@ namespace Monitorizare.Agent;
 /// <summary>Fereastra „Ce se colectează despre mine”: arată angajatului exact ce s-a trimis azi și ce așteaptă în coadă.</summary>
 public sealed class MyDataForm : Form
 {
-    public MyDataForm(IReadOnlyList<ActivityDto> sent, IReadOnlyList<ActivityDto> pending, bool screenshotsEnabled, int screenshotMinutes,
-        IReadOnlyList<KeystrokeDto>? keystrokes = null, bool keystrokesEnabled = false)
+    public MyDataForm(IReadOnlyList<ActivityDto> sent, IReadOnlyList<ActivityDto> pending, bool active)
     {
-        keystrokes ??= [];
         Text = $"SP Pulse Connect — ce se colectează despre mine (versiune {Monitorizare.Agent.Update.VersionInfo.Current})";
         Width = 900;
         Height = 600;
@@ -21,17 +19,10 @@ public sealed class MyDataForm : Form
             Height = 160,
             Padding = new Padding(12),
             Text =
-                "Acest program înregistrează, pe durata programului de lucru:\n" +
-                "  • numele aplicației și titlul ferestrei active (de ex. „Buget.xlsx - Excel”);\n" +
-                "  • perioadele de inactivitate (fără mouse/tastatură);\n" +
-                "  • numele documentelor deschise și conectarea/deconectarea stick-urilor USB;\n" +
-                (screenshotsEnabled
-                    ? $"  • o captură de ecran la fiecare {screenshotMinutes} minute (veți vedea o notificare înainte).\n"
-                    : "  • capturile de ecran sunt DEZACTIVATE.\n") +
-                (keystrokesEnabled
-                    ? "  • TEXTUL TASTAT (înregistrarea tastelor este ACTIVĂ; managerii de parole și paginile bancare sunt excluse). Vedeți mai jos ce s-a înregistrat.\n"
-                    : "  • înregistrarea tastelor este DEZACTIVATĂ.\n") +
-                "Nu se înregistrează conținutul mesajelor sau al documentelor.",
+                (active ? "Monitorizarea este activă.\n" : "Monitorizarea este oprită.\n") +
+                "Pe durata programului autorizat se colectează numele aplicației, intervalele active/inactive și evenimente USB.\n" +
+                "Nu se colectează tastele, titlurile ferestrelor, numele documentelor, capturi de ecran sau audio-video.\n" +
+                "Puteți opri monitorizarea din meniul agentului.",
         };
 
         var list = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true };
@@ -47,14 +38,6 @@ public sealed class MyDataForm : Form
             list.Items.Add(new ListViewItem(new[] { interval, s.IsIdle ? "(inactiv)" : s.ProcessName, s.WindowTitle, state }));
         }
 
-        foreach (var k in keystrokes.OrderByDescending(k => k.StartUtc))
-        {
-            var interval = $"{k.StartUtc.ToLocalTime():HH:mm:ss} – {k.EndUtc.ToLocalTime():HH:mm:ss}";
-            var item = new ListViewItem(new[] { interval, k.ProcessName, $"⌨ {k.Text}", "tastat" });
-            item.BackColor = Color.FromArgb(255, 249, 219);
-            list.Items.Add(item);
-        }
-
         var footer = new Label
         {
             Dock = DockStyle.Bottom,
@@ -68,3 +51,4 @@ public sealed class MyDataForm : Form
         Controls.Add(info);
     }
 }
+

@@ -122,7 +122,7 @@ public class DashboardServiceTests
         conn.Open();
         using (var cmd = conn.CreateCommand())
         {
-            // „Bază veche”: Settings fără coloana (non-nullable) KeystrokesEnabled, cu un rând deja prezent.
+            // „Bază veche”: Settings fără coloana EnrollmentSecret, cu un rând deja prezent.
             cmd.CommandText =
                 "CREATE TABLE \"Settings\" (\"Id\" INTEGER NOT NULL PRIMARY KEY, \"ScreenshotsEnabled\" INTEGER NOT NULL, " +
                 "\"ScreenshotIntervalMinutes\" INTEGER NOT NULL, \"IdleThresholdSeconds\" INTEGER NOT NULL);" +
@@ -135,7 +135,8 @@ public class DashboardServiceTests
 
         // Înainte de reparație: db.Settings.Single() arunca (SQL NULL → bool non-nullable).
         var s = db.Settings.Single();
-        Assert.False(s.KeystrokesEnabled);
+        Assert.Equal("", s.EnrollmentSecret);
         conn.Dispose();
     }
 }
+

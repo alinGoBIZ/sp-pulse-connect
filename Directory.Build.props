@@ -2,6 +2,7 @@
   <!-- Ieșirile de build într-o cale scurtă: Windows nu încarcă DLL-uri native din căi > 260 caractere. -->
   <PropertyGroup>
     <UseArtifactsOutput>true</UseArtifactsOutput>
-    <ArtifactsPath>$(TEMP)\monitorizare-build</ArtifactsPath>
+    <ArtifactsPath Condition="'$(OS)' == 'Windows_NT' and '$(TEMP)' != ''">$(TEMP)\monitorizare-build</ArtifactsPath>
   </PropertyGroup>
 </Project>
+

@@ -12,7 +12,7 @@ After=network.target
 Type=simple
 WorkingDirectory=/opt/sp-pulse-connect
 ExecStart=/opt/sp-pulse-connect/Server
-Restart=always
+Restart=on-failure
 RestartSec=5
 User=sp-pulse-connect
 Group=sp-pulse-connect
@@ -20,8 +20,12 @@ Environment=ASPNETCORE_ENVIRONMENT=Production
 # Datele (baza + capturi) stau în Storage:Root din appsettings.json (ex. /var/lib/sp-pulse-connect).
 # Întărire minimă:
 NoNewPrivileges=true
-ProtectSystem=full
+ProtectSystem=strict
+ReadWritePaths=/var/lib/sp-pulse-connect
+ProtectHome=true
+UMask=0077
 PrivateTmp=true
 
 [Install]
 WantedBy=multi-user.target
+

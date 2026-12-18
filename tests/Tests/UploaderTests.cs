@@ -37,12 +37,18 @@ public class UploaderTests : IDisposable
     }
 
     [Fact]
-    public void Queue_CorruptFile_StartsEmpty_AndKeepsBackup()
+    public void Queue_CorruptFile_StartsEmpty_AndDeletesPersonalData()
     {
         File.WriteAllText(QueueFile, "{ nu e json");
         var q = new OfflineQueue(QueueFile);
         Assert.Empty(q.Peek(10));
-        Assert.Single(Directory.GetFiles(_dir, "queue.json.corrupt-*"));
+        Assert.False(File.Exists(QueueFile));
+        Assert.Empty(Directory.GetFiles(_dir, "queue.json.corrupt-*"));
+
+        // Coada rămâne funcțională pentru datele noi, fără copia veche coruptă.
+        var entry = Dto();
+        q.Enqueue(new[] { entry });
+        Assert.Equal(entry, Assert.Single(new OfflineQueue(QueueFile).Peek(10)));
     }
 
     [Fact]
@@ -107,8 +113,9 @@ public class UploaderTests : IDisposable
 
     [Theory]
     [InlineData(UploadStatus.Ok, "SP Pulse Connect — activ")]
-    [InlineData(UploadStatus.Offline, "SP Pulse Connect — activ, server indisponibil, datele se păstrează local")]
+    [InlineData(UploadStatus.Offline, "SP Pulse Connect — oprit, server indisponibil")]
     [InlineData(UploadStatus.NotAuthorized, "SP Pulse Connect — inactiv, contactați managerul")]
     public void StatusText_ForEachUploadStatus(UploadStatus s, string expected) =>
         Assert.Equal(expected, TrayApp.StatusText(s));
 }
+

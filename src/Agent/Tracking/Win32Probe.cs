@@ -1,18 +1,15 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace Monitorizare.Agent.Tracking;
 
 /// <summary>
-/// Citește doar titlul ferestrei active și numele procesului. Nu înregistrează tastele apăsate:
+/// Citește doar numele procesului activ. Nu înregistrează tastele apăsate:
 /// GetLastInputInfo dă numai momentul ultimei activități, nu și ce s-a tastat.
 /// </summary>
 public sealed class Win32Probe : IWindowProbe
 {
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowTextW(IntPtr hWnd, StringBuilder text, int count);
-    [DllImport("user32.dll")] private static extern int GetWindowTextLengthW(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
     [DllImport("user32.dll")] private static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
 
@@ -24,16 +21,12 @@ public sealed class Win32Probe : IWindowProbe
         var hwnd = GetForegroundWindow();
         if (hwnd == IntPtr.Zero) return ("", "");
 
-        var len = GetWindowTextLengthW(hwnd);
-        var sb = new StringBuilder(Math.Min(len, 1024) + 1);
-        GetWindowTextW(hwnd, sb, sb.Capacity);
-
         GetWindowThreadProcessId(hwnd, out var pid);
         string process;
         try { using var p = Process.GetProcessById((int)pid); process = p.ProcessName; }
         catch (Exception) { process = ""; }
 
-        return (process, sb.ToString());
+        return (process, "");
     }
 
     public TimeSpan GetIdleTime()
@@ -45,3 +38,4 @@ public sealed class Win32Probe : IWindowProbe
         return TimeSpan.FromMilliseconds(idleMs);
     }
 }
+

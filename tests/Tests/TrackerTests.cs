@@ -104,4 +104,18 @@ public class TrackerTests
         t.Tick(T0.AddSeconds(5));
         Assert.True(t.Drain(T0.AddSeconds(5)).Last().IsIdle);
     }
+
+    [Fact]
+    public void ClosedSession_CarriesNoWindowTitle()
+    {
+        var p = new FakeProbe(); // sonda raportează titlul „Buget.xlsx - Excel”
+        var t = new ActivityTracker(p, Threshold);
+        t.Tick(T0);
+        p.Window = ("chrome", "CRM - Chrome");
+        t.Tick(T0.AddSeconds(5));
+
+        var s = Assert.Single(t.DrainClosed());
+        Assert.Equal("EXCEL", s.ProcessName);
+        Assert.Equal("", s.WindowTitle); // titlul ferestrei nu părăsește dispozitivul
+    }
 }

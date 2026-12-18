@@ -21,8 +21,15 @@ public sealed record AgentSettings(string ServerUrl, string Token)
                 error = "agent.json trebuie să conțină ServerUrl și Token.";
                 return null;
             }
+            if (!Uri.TryCreate(s.ServerUrl, UriKind.Absolute, out var url) ||
+                (url.Scheme != Uri.UriSchemeHttps && !(url.IsLoopback && url.Scheme == Uri.UriSchemeHttp)))
+            {
+                error = "ServerUrl trebuie să folosească HTTPS (HTTP permis doar pe localhost pentru dezvoltare).";
+                return null;
+            }
             return s with { ServerUrl = s.ServerUrl.TrimEnd('/') + "/" };
         }
         catch (JsonException ex) { error = $"agent.json nu este valid: {ex.Message}"; return null; }
     }
 }
+

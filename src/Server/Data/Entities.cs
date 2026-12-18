@@ -72,21 +72,6 @@ public class OpenFile
     public DateTime WhenUtc { get; set; }
 }
 
-/// <summary>Segment de text tastat (înregistrarea tastelor). Colectat doar cu informarea angajatului.</summary>
-public class Keystroke
-{
-    public const int MaxTextLength = 4000;
-
-    public long Id { get; set; }
-    public int EmployeeId { get; set; }
-    public Guid ClientId { get; set; }
-    public string ProcessName { get; set; } = "";
-    public string WindowTitle { get; set; } = "";
-    public string Text { get; set; } = "";
-    public DateTime StartUtc { get; set; }
-    public DateTime EndUtc { get; set; }
-}
-
 public enum Category { Neutral, Productive, Unproductive }
 
 public class AppCategory
@@ -110,8 +95,6 @@ public class Settings
     public bool ScreenshotsEnabled { get; set; } = false;
     public int ScreenshotIntervalMinutes { get; set; } = 10;
     public int IdleThresholdSeconds { get; set; } = 300;
-    /// <summary>Înregistrarea tastelor. Oprită implicit; necesită aprobare juridică (vezi INSTALARE.md).</summary>
-    public bool KeystrokesEnabled { get; set; } = false;
     /// <summary>Cod secret pentru înscrierea PC-urilor noi; gol = înscriere dezactivată. Rotabil.</summary>
     public string EnrollmentSecret { get; set; } = "";
 }
@@ -126,3 +109,4 @@ public class AgentPackage
     public string FilePath { get; set; } = "";
     public DateTime UploadedUtc { get; set; }
 }
+

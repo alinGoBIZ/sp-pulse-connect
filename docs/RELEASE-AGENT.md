@@ -1,5 +1,7 @@
 # Fluxul de release și semnare al agentului
 
+> **Ramura de hardening:** validați CI și testarea pilot înainte de a publica. Dezinstalați/opriți agenții anteriori pentru a elimina vechea colectare locală. Distribuiți numai executabile construite din commitul revizuit, cu versiune cel puțin 1.1.0 și mai mare decât ultima versiune distribuită. Nu utilizați un pachet vechi sau bootstrapper-ul de instalare înainte de verificarea independentă a semnăturii.
+
 Agentul se actualizează singur cu pachete **semnate**. Acest document descrie cum
 construiești, semnezi și publici o versiune nouă, și cum o preiau agenții.
 

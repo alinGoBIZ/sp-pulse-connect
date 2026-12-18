@@ -5,7 +5,7 @@
   Nu are nevoie de Agent.exe local: îl descarcă de la server (ultima versiune publicată).
 
 .EXAMPLE
-  .\install-agent.ps1 -Server http://192.168.1.10:5080 -Secret <codul din panou>
+  .\install-agent.ps1 -Server https://pulse.exemplu.ro -Secret <codul din panou>
 #>
 param(
     [Parameter(Mandatory)][string]$Server,
@@ -13,6 +13,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $Server = $Server.TrimEnd('/')
+if (([Uri]$Server).Scheme -ne 'https') { throw 'Este necesar HTTPS pentru instalare.' }
 $auth = $null
 
 # 1. Înscriere: codul merge în corpul POST (niciodată în URL) → token Bearer.
@@ -53,3 +54,4 @@ Start-Process $exe -WorkingDirectory $dest
 
 Write-Host "Agent înscris și pornit pentru $env:USERNAME (versiune $($manifest.version))." -ForegroundColor Green
 Write-Host "În panou apare ca NEINFORMAT — marcați-l 'Informat' doar după ce angajatul a semnat informarea." -ForegroundColor Yellow
+

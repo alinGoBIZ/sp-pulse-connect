@@ -1,5 +1,6 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Monitorizare.Server.Api;
@@ -7,10 +8,17 @@ using Monitorizare.Server.Data;
 using Monitorizare.Server.Jobs;
 using Monitorizare.Server.Reports;
 
-// Utilitar: `Server hash-password <parolă>` afișează hash-ul pentru Admin:PasswordHash.
-if (args is ["hash-password", var plain])
+// Utilitar: parola se citește de la stdin, nu din argumente.
+if (args is ["hash-password-stdin"])
 {
-    Console.WriteLine(Monitorizare.Server.Auth.AdminAuth.HashPassword(plain));
+    var password = Console.In.ReadLine();
+    if (string.IsNullOrWhiteSpace(password) || password.Length < 12)
+    {
+        Console.Error.WriteLine("Parola trebuie să aibă cel puțin 12 caractere.");
+        Environment.ExitCode = 2;
+        return;
+    }
+    Console.WriteLine(Monitorizare.Server.Auth.AdminAuth.HashPassword(password));
     return;
 }
 
@@ -24,6 +32,11 @@ builder.Host.UseWindowsService(o => o.ServiceName = "SPPulseConnect");
 
 var storageRoot = AgentEndpoints.StorageRoot(builder.Configuration);
 Directory.CreateDirectory(storageRoot);
+var production = !builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing");
+if (production && (string.IsNullOrWhiteSpace(builder.Configuration["Admin:User"]) || string.IsNullOrWhiteSpace(builder.Configuration["Admin:PasswordHash"])))
+    throw new InvalidOperationException("Configurația administratorului lipsește.");
+if (production)
+    builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(storageRoot, "keys"))).SetApplicationName("SPPulseConnect");
 builder.Services.AddDbContext<AppDb>(o => o.UseSqlite(
     builder.Configuration.GetConnectionString("Db") ?? $"Data Source={Path.Combine(storageRoot, "sp-pulse-connect.db")}"));
 
@@ -38,6 +51,11 @@ if (!builder.Environment.IsEnvironment("Testing"))
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
+        HttpMethods.IsPost(ctx.Request.Method) && ctx.Request.Path.Value?.TrimEnd('/').Equals("/Login", StringComparison.OrdinalIgnoreCase) == true
+        ? RateLimitPartition.GetFixedWindowLimiter("login:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown"),
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })
+        : RateLimitPartition.GetNoLimiter("other"));
     options.AddPolicy("enroll", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
@@ -47,7 +65,10 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     .AddCookie(o =>
     {
         o.LoginPath = "/Login";
-        o.ExpireTimeSpan = TimeSpan.FromHours(12);
+        o.ExpireTimeSpan = TimeSpan.FromHours(8);
+        o.Cookie.HttpOnly = true;
+        o.Cookie.SameSite = SameSiteMode.Lax;
+        o.Cookie.SecurePolicy = production ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
     });
 builder.Services.AddAuthorization();
 builder.Services.AddRazorPages(o =>
@@ -64,7 +85,7 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<AppDb>();
     db.Database.EnsureCreated();
     SchemaEnsurer.Ensure(db); // aduce o bază existentă la schema curentă (coloane/tabele noi)
-    if (app.Environment.IsDevelopment() && args.Contains("--seed-demo")) DemoData.Seed(db);
+
 }
 
 // Pe Linux rulăm în spatele unui reverse-proxy (Caddy/Nginx) care termină TLS și redirecționează
@@ -93,6 +114,15 @@ if (!isDevOrTest)
 
 app.UseStaticFiles();
 app.UseRouting();
+if (production)
+    app.Use(async (context, next) =>
+    {
+        context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        context.Response.Headers["X-Frame-Options"] = "DENY";
+        context.Response.Headers["Referrer-Policy"] = "same-origin";
+        context.Response.Headers["Cache-Control"] = "no-store";
+        await next(context);
+    });
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -103,3 +133,4 @@ app.MapRazorPages();
 app.Run();
 
 public partial class Program;
+

@@ -1,0 +1,45 @@
+name: Validate hardened server
+on:
+  push:
+    branches: ['hardening/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet test tests/Tests/Tests.csproj -c Release --verbosity normal
+  linux-package:
+    needs: tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Validate scripts
+        run: |
+          bash -n deploy/install-on-vps.sh
+          bash -n scripts/publish-server-linux.sh
+      - name: Build server
+        run: bash scripts/publish-server-linux.sh
+      - name: Smoke test server hash helper
+        run: printf '%s\n' 'ci-test-only-not-a-real-password' | publish/Server-linux/Server hash-password-stdin
+      - name: Package server
+        run: |
+          tar -czf sp-pulse-connect-server-linux-x64.tar.gz -C publish/Server-linux .
+          sha256sum sp-pulse-connect-server-linux-x64.tar.gz > sp-pulse-connect-server-linux-x64.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sp-pulse-connect-server-linux-x64
+          path: |
+            sp-pulse-connect-server-linux-x64.tar.gz
+            sp-pulse-connect-server-linux-x64.tar.gz.sha256
+          if-no-files-found: error
