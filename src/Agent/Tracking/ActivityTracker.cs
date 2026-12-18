@@ -87,7 +87,8 @@ public sealed class ActivityTracker(IWindowProbe probe, TimeSpan idleThreshold)
     {
         if (_current is null) return;
         if (endUtc > _current.Start)
-            _closed.Add(new ActivityDto(_current.Id, _current.Process, _current.Title, _current.Start, endUtc, _current.IsIdle));
+            // Titlul ferestrei nu părăsește dispozitivul: serverul oricum nu îl stochează.
+            _closed.Add(new ActivityDto(_current.Id, _current.Process, "", _current.Start, endUtc, _current.IsIdle));
         _current = null;
     }
 }

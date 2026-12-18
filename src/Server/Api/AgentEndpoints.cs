@@ -96,7 +96,6 @@ public static class AgentEndpoints
             if (string.IsNullOrEmpty(secret) || string.IsNullOrEmpty(req.Secret) || !FixedEquals(secret, req.Secret))
                 return Results.StatusCode(StatusCodes.Status403Forbidden);
 
-            if (string.IsNullOrWhiteSpace(req.Secret)) return Results.StatusCode(StatusCodes.Status403Forbidden);
             var name = string.IsNullOrWhiteSpace(req.MachineName) ? "PC nou" : Truncate(req.MachineName, 128);
             var emp = new Employee { Name = name, IsInformed = false, AgentToken = Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlEncode(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)) };
             db.Employees.Add(emp);

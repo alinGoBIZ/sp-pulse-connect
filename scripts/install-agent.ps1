@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Înscrie și instalează agentul pe un PC nou, per-utilizator (fără drepturi de administrator).
   Folosește codul secret de înscriere din panou (Setări → Înscrierea PC-urilor noi).
